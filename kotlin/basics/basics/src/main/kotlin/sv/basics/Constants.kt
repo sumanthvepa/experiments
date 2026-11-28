@@ -36,6 +36,11 @@ package sv.basics
 // For example, the reduced Planck constant's value is known at compile
 // time, so we can declare it as a const val.
 
+// Because const val values are inlined at compile time, they can only
+// be declared at the top level, in an object, or in a companion
+// object (not inside functions), can only hold primitive types or
+// String, and cannot use function calls or custom getters.
+
 // Note that we are suppressing the warnings from IntelliJ IDEA for
 // non-ASCII characters  and the use of 'non-letter' characters in
 // top-level property names.
