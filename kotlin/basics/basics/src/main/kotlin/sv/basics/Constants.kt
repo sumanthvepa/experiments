@@ -44,7 +44,6 @@ package sv.basics
 // Note that we are suppressing the warnings from IntelliJ IDEA for
 // non-ASCII characters  and the use of 'non-letter' characters in
 // top-level property names.
-
 @Suppress("NonAsciiCharacters", "ObjectPropertyName")
 const val ℏ = 1.0545718e-34 // Reduced Planck's constant in J.s
 
