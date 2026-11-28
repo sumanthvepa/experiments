@@ -4,7 +4,7 @@
 /* -------------------------------------------------------------------
  * Version.kt: Get the version of Kotlin being used.
  *
- * Copyright (C) 2024-25 Sumanth Vepa.
+ * Copyright (C) 2024-26 Sumanth Vepa.
  *
  * This program is free software: you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
@@ -22,8 +22,5 @@
  -------------------------------------------------------------------*/
 package sv.basics
 
-fun getKotlinVersion(): String {
-  // This function returns the version of Kotlin being used.
-  // It uses the Kotlin version property to get the version.
-  return KotlinVersion.CURRENT.toString()
-}
+/** Return the version of the Kotlin standard library in use. */
+fun getKotlinVersion(): String = KotlinVersion.CURRENT.toString()

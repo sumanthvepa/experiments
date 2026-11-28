@@ -2,10 +2,9 @@
  * @file Comments.kt: Explore comments in Kotlin.
  */
 /* -------------------------------------------------------------------
- * language.kt: A series of notes on the Kotlin programming
- * language, written as a collection of Kotlin packages and files.
+ * Comments.kt: Explore comments in Kotlin.
  *
- * Copyright (C) 2024-25 Sumanth Vepa.
+ * Copyright (C) 2024-26 Sumanth Vepa.
  *
  * This program is free software: you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
