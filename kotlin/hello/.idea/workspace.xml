@@ -5,12 +5,25 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="2fe6796d-460a-40d6-9ae0-7a6038786926" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/compiler.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/compiler.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/kotlinc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/kotlinc.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../basics/.idea/AndroidProjectSystem.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../basics/.idea/caches/deviceStreaming.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../basics/.idea/runConfigurations.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/.idea/compiler.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/.idea/compiler.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/.idea/gradle.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/.idea/kotlinc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/.idea/kotlinc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/basics/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/basics/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/basics/src/main/kotlin/sv/basics/Constants.kt" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/basics/src/main/kotlin/sv/basics/Constants.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/basics/src/main/kotlin/sv/basics/Language.kt" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/basics/src/main/kotlin/sv/basics/Language.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/basics/src/main/kotlin/sv/basics/Version.kt" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/basics/src/main/kotlin/sv/basics/Version.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/gradle/libs.versions.toml" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/gradle/libs.versions.toml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/gradle/wrapper/gradle-wrapper.jar" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/gradle/wrapper/gradle-wrapper.jar" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/gradle/wrapper/gradle-wrapper.properties" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/gradle/wrapper/gradle-wrapper.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/gradlew" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/gradlew" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/gradlew.bat" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/gradlew.bat" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../basics/settings.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/../basics/settings.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/src/main/kotlin/org/example/App.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/kotlin/org/example/App.kt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -39,29 +52,29 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "CidrDebugProfileConversion": "true",
-    "Gradle.Configure Daemon JVM Criteria.executor": "Run",
-    "Gradle.Tests in 'hello.app.test'.executor": "Run",
-    "Gradle.hello [run].executor": "Run",
-    "GradleDaemonJvmCriteriaMigrationNotification.isNotificationDisabled": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.cidr.known.project.marker": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.readMode.enableVisualFormatting": "true",
-    "cf.first.check.clang-format": "false",
-    "cidr.known.project.marker": "true",
-    "dart.analysis.tool.window.visible": "false",
-    "git-widget-placeholder": "develop",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "/Users/svepa/Documents/Projects/experiments/kotlin/hello",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "com.android.studio.ml.bot.mainConfigurable",
-    "show.migrate.to.gradle.popup": "false",
-    "vue.rearranger.settings.migration": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;CidrDebugProfileConversion&quot;: &quot;true&quot;,
+    &quot;Gradle.Configure Daemon JVM Criteria.executor&quot;: &quot;Run&quot;,
+    &quot;Gradle.Tests in 'hello.app.test'.executor&quot;: &quot;Run&quot;,
+    &quot;Gradle.hello [run].executor&quot;: &quot;Run&quot;,
+    &quot;GradleDaemonJvmCriteriaMigrationNotification.isNotificationDisabled&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.cidr.known.project.marker&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.readMode.enableVisualFormatting&quot;: &quot;true&quot;,
+    &quot;cf.first.check.clang-format&quot;: &quot;false&quot;,
+    &quot;cidr.known.project.marker&quot;: &quot;true&quot;,
+    &quot;dart.analysis.tool.window.visible&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;develop&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/Users/svepa/Documents/Projects/experiments/kotlin/hello&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.android.studio.ml.bot.mainConfigurable&quot;,
+    &quot;show.migrate.to.gradle.popup&quot;: &quot;false&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager" selected="Gradle.hello [run]">
     <configuration name="Tests in 'hello.app.test'" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
