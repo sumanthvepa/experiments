@@ -52,9 +52,9 @@ die_if_not_docker_available
 die_if_docker_image_exists docker-basics-curl
 die_if_docker_container_exists docker-basics-envvars-curl
 
-# The image is built FROM almalinux:10-minimal. Keep it if you already
-# have it; if the lesson pulls it, remove it again at the end.
-pull_image_if_absent almalinux:10-minimal
+# The image is built FROM almalinux:10-minimal. The lesson pulls it if
+# it is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 
 # If the script stops early, because a command fails or Ctrl-C is
 # pressed, the saved cleanup command removes the image.
@@ -525,7 +525,6 @@ cleanup_cancel env-container
 
 
 # Finally we delete the docker image, and forget the saved cleanup
-# command. Then remove the base image, if this lesson pulled it.
+# command. The base image, almalinux:10-minimal, is kept.
 docker image rm 'docker-basics-curl'
 cleanup_cancel curl-image
-remove_pulled_image almalinux:10-minimal

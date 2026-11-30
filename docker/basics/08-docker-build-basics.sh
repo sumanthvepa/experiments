@@ -124,9 +124,8 @@ fi
 # below give each build a name of its own.
 #
 # All the images in this lesson are built FROM almalinux:10-minimal.
-# Keep it if you already have it; if the lesson pulls it, remove it
-# again at the end.
-pull_image_if_absent almalinux:10-minimal
+# The lesson pulls it if it is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 echo 'Building docker-basics-ping from ./docker-basics-ping:'
 docker image build --tag docker-basics-ping ./docker-basics-ping
 cleanup_add ping-image docker image rm 'docker-basics-ping:latest'
@@ -818,8 +817,7 @@ if [[ $PORT_IS_ALREADY_ACCESSIBLE == 'no' ]]; then
 fi
 
 # Finally we remove the custom image, and forget the saved cleanup
-# command. Then remove the base image, if this lesson pulled it. The
-# build cache is kept.
+# command. The base image, almalinux:10-minimal, and the build cache
+# are kept.
 docker image rm 'docker-basics-nginx:latest'
 cleanup_cancel nginx-image
-remove_pulled_image almalinux:10-minimal

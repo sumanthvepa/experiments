@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 # Covers all examples, including interruption with a live network endpoint.
 # No streaming command deliberately continues on Ctrl-C; no continue scenario.

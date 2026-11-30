@@ -59,8 +59,8 @@
 #                        --interactive and --tty provide (lesson 02).
 #
 # In between, a container checks that python, pip and pip3.14 are
-# version 3.14. The lesson removes everything that it creates, and the
-# base image too if the lesson pulled it.
+# version 3.14. The lesson removes everything that it creates, but
+# always keeps the base image, almalinux:10-minimal.
 
 # Stop on unexpected errors, unset variables and failed pipelines.
 set -euo pipefail
@@ -87,7 +87,7 @@ die_if_docker_container_exists docker-basics-python
 # patch. See lesson 08 for build contexts and 09 for CMD replacement.
 PYTHON_VERSION='3.14'
 BASE='almalinux:10-minimal'
-pull_image_if_absent "$BASE"
+pull_image_if_absent_and_keep "$BASE"
 die_if_image_not_native "$BASE"
 # --tag names the result; --build-arg supplies the Dockerfile ARG. The
 # relative context works from any starting directory because of cd above.
@@ -138,12 +138,11 @@ docker container run --rm --name docker-basics-python --interactive --tty \
 cleanup_cancel python-container
 read -r -p 'Press ENTER to continue...'
 
-# 4. Remove the images this lesson built or pulled
-# Build cache may remain; base images that were already here stay.
+# 4. Remove the image this lesson built
+# Build cache may remain; the base image, almalinux:10-minimal, stays.
 echo 'Removing python-test:latest...'
 docker image rm python-test:latest
 cleanup_cancel python-image
-remove_pulled_image "$BASE"
 echo 'Lesson complete; owned containers and images removed.'
 
 # SIGKILL cannot run cleanup. A killed client may leave a container alive.

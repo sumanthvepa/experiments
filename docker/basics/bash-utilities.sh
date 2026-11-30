@@ -50,6 +50,9 @@
 #   pull_image_if_absent image [pull-option...]
 #     Pull an image unless it is already on this machine. An image
 #     that this run pulls is removed when the script exits.
+#   pull_image_if_absent_and_keep image [pull-option...]
+#     Pull an image unless it is already on this machine, and keep it
+#     when the script exits, even if this run pulled it.
 #   remove_pulled_image image
 #     Remove an image now, if this run pulled it, and forget its
 #     saved cleanup command. An image that was already here is kept.
@@ -272,7 +275,7 @@ declare -gA PULLED_IMAGE_IDS=()
 # remove_pulled_image.
 #
 # Usage: pull_image_if_absent image [pull-option...]
-#   image:       the image name and tag, for example almalinux:10-minimal.
+#   image:       the image name and tag, for example nginx:latest.
 #   pull-option: options for docker image pull, for example
 #                --platform linux/arm64.
 #
@@ -281,6 +284,9 @@ declare -gA PULLED_IMAGE_IDS=()
 # pulled image is recorded, and an image whose id has changed by the
 # time it is removed is kept: someone has replaced it with their own.
 # It uses die, so it exits the shell that it runs in.
+#
+# For an image that must never be removed, such as
+# almalinux:10-minimal, use pull_image_if_absent_and_keep instead.
 pull_image_if_absent() {
   local image=${1:-} ids
   if [[ $# -lt 1 ]]; then
@@ -297,6 +303,32 @@ pull_image_if_absent() {
   docker image pull "$@" "$image" || die "Could not pull $image."
   PULLED_IMAGE_IDS[$image]=$(docker image inspect --format '{{.Id}}' \
     "$image") || die "Could not inspect $image."
+}
+
+# pull_image_if_absent_and_keep: pull an image unless it is already on
+# this machine, and keep it afterwards. Unlike pull_image_if_absent, it
+# saves no cleanup command, so the image stays even if this run pulled
+# it. Use it for an image that other work depends on, such as
+# almalinux:10-minimal, which must never be removed.
+#
+# Usage: pull_image_if_absent_and_keep image [pull-option...]
+#   image:       the image name and tag, for example almalinux:10-minimal.
+#   pull-option: options for docker image pull, for example
+#                --platform linux/arm64.
+#
+# It uses die, so it exits the shell that it runs in.
+pull_image_if_absent_and_keep() {
+  local image=${1:-} ids
+  if [[ $# -lt 1 ]]; then
+    die 'Usage: pull_image_if_absent_and_keep image [pull-option...]'
+  fi
+  shift
+  ids=$(docker image ls --quiet "$image") ||
+    die "Could not list the images named $image."
+  if [[ -n $ids ]]; then
+    return 0
+  fi
+  docker image pull "$@" "$image" || die "Could not pull $image."
 }
 
 # remove_pulled_image: remove an image that pull_image_if_absent pulled,

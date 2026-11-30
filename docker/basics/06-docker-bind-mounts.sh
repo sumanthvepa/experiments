@@ -42,9 +42,9 @@ die_if_docker_container_exists docker-basics-bind-mount \
 # anything, so that a missing cmp is not reported as a changed file.
 die_if_not_available cmp
 
-# The containers run almalinux:10-minimal. Keep it if you already have
-# it; if the lesson pulls it, remove it again at the end.
-pull_image_if_absent almalinux:10-minimal
+# The containers run almalinux:10-minimal. The lesson pulls it if it
+# is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 
 # Bind mounts
 
@@ -572,8 +572,6 @@ docker container run --rm \
 #   rm --recursive --force ./bind-test/created-in-container.txt \
 #     ./bind-test/created-with-user.txt ./bind-missing
 #   git restore ./bind-test/created-on-host.txt
-# If you did not have almalinux:10-minimal before the run, remove it:
-#   docker image rm almalinux:10-minimal
 
 
 # Clean up
@@ -583,5 +581,4 @@ docker container run --rm \
 echo 'Cleaning up...'
 restore_bind_test
 cleanup_cancel bind-test
-remove_pulled_image almalinux:10-minimal
 echo '...cleanup completed.'

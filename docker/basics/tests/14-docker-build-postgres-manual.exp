@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 source [file join [file dirname [info script]] tutorial-test.tcl]
 set basics [file dirname $env(TUTORIAL_TEST_TUTORIAL)]

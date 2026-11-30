@@ -82,7 +82,7 @@ remove_owned_image() {
   fi
   docker image rm "$tag" || return $?
 }
-pull_image_if_absent "$BASE"
+pull_image_if_absent_and_keep "$BASE"
 die_if_image_not_native "$BASE"
 
 # 1. Package local content in an image (build basics are in lesson 08).
@@ -155,16 +155,15 @@ remove_owned_container
 cleanup_cancel website-container
 remove_owned_image "$IMAGE:latest"
 cleanup_cancel website-image
-remove_pulled_image "$BASE"
 rm --recursive --force -- "$SCRATCH"
 cleanup_cancel website-files
 echo 'Lesson complete; owned website resources removed.'
 # SIGKILL cannot run traps. Inspect possible leftovers before removing only
 # confirmed owned container IDs/image tags (check the website-run label):
 # docker container inspect website-test
-# docker image inspect website-test almalinux:10-minimal
+# docker image inspect website-test
 # docker container rm --force CONTAINER_ID
-# docker image rm website-test:latest  # and base only if this run pulled it
+# docker image rm website-test:latest
 # Build cache may remain; do not prune unrelated resources.
 # References:
 # https://docs.docker.com/reference/dockerfile/#copy

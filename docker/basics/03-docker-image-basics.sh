@@ -59,10 +59,9 @@ die_if_docker_container_exists docker-basics-ping-container
 # docker image build --help. We will explore docker build and custom
 # images in much more detail in 08-docker-build-basics.sh
 
-# The image is built FROM almalinux:10-minimal. Keep it if you already
-# have it; if the lesson pulls it, remove it again at the end of this
-# part.
-pull_image_if_absent almalinux:10-minimal
+# The image is built FROM almalinux:10-minimal. The lesson pulls it if
+# it is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 docker image build --tag docker-basics-ping -<<EOF
 FROM almalinux:10-minimal
 RUN microdnf -y install iputils
@@ -176,9 +175,6 @@ cleanup_cancel ping-container
 # both the untagging and the deletion.
 docker image rm 'docker-basics-ping'
 cleanup_cancel ping-latest
-
-# Remove the base image too, if this lesson pulled it.
-remove_pulled_image almalinux:10-minimal
 
 
 # If you want to download a container image without running it, use

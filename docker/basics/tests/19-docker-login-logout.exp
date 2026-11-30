@@ -107,7 +107,7 @@ case "${TEST_FAILURE:-}:$op" in
       printf '{"auths":{}}\n' > "$TEST_DRIVER_PRIVATE/empty-config/config.json"
       args[1]="$TEST_DRIVER_PRIVATE/empty-config"
     else
-      : > "$TEST_DRIVER_PRIVATE/push-seen"
+      /usr/bin/touch "$TEST_DRIVER_PRIVATE/push-seen"
     fi ;;
   logout:'logout '*)
     /usr/bin/chmod 500 "$DOCKER_CONFIG"

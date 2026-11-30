@@ -218,8 +218,8 @@ clean_up_existing_image "$IMAGE_NAME"
 rm -rf -- "$ARCHIVE_DIRECTORY"
 cleanup_cancel save-load-archive
 echo 'Lesson complete; restored container, image tag and temporary archive removed.'
-# EXIT also removes the temporary build context and a base acquired here.
-# A pre-existing base is preserved. Build cache may remain. SIGKILL cannot
+# EXIT also removes the temporary build context. The base image,
+# almalinux:10-minimal, is always kept. Build cache may remain. SIGKILL cannot
 # run traps: inspect postgres-save-load-test, postgres-filesystem-{export,import}-test,
 # postgres-filesystem:linux-<arch>, the printed archive directory
 # and postgres-test:linux-<arch> before removing only identified leftovers.

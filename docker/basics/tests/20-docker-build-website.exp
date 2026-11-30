@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # firewall-port: 8080
 # time-limit: 2400
 # No streaming example deliberately continues on Ctrl-C; continue is N/A.

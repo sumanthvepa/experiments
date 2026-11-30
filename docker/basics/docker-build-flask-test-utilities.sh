@@ -36,13 +36,13 @@ remove_flask_owned_image() {
   fi
 }
 
-# Build flask-test without replacing an existing tag. A base image that
-# this run pulls is removed when the script exits, after derived images.
+# Build flask-test without replacing an existing tag. The base image,
+# almalinux:10-minimal, is pulled if absent and always kept.
 # Call directly, not in $(...), because cleanup lives in this shell.
 build_flask_test_image() {
   die_if_not_available curl jq sleep dirname
   die_if_docker_image_exists flask-test
-  pull_image_if_absent almalinux:10-minimal
+  pull_image_if_absent_and_keep almalinux:10-minimal
   die_if_image_not_native almalinux:10-minimal
   docker image build --tag flask-test "$FLASK_CONTEXT" || return $?
   cleanup_add flask-image remove_flask_owned_image flask-test

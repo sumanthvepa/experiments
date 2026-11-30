@@ -20,91 +20,163 @@
 # <https://www.gnu.org/licenses/>.
 # -------------------------------------------------------------------
 
+# What this lesson teaches
+# ------------------------
+# This lesson shows what docker container logs (short alias: docker
+# logs) does. It allows you to read the stdout and stderr of a
+# container's main process. Note that docker container logs DOES NOT
+# read an application's own log files. We will explore methods to
+# view those logs later in this exploratory tutorial. Also if you use
+# docker exec to connect to a running container and run some command
+# the output (both stdout and stderr) of that command will not be
+# visible via docker container logs.
+#
+# Every container has a main process: the command that it was started
+# with, or the image's CMD and ENTRYPOINT if no command was given. In
+# this lesson, the main process is logs-test/generate-logs.sh. The
+# lesson builds the logs-test image, which copies the script in and runs
+# it with CMD, and starts a container from it without a command. The
+# script is the only thing in the lesson that produces log records.
+#
+# Every process has two output streams: stdout for normal output, and
+# stderr for errors and diagnostics. In a terminal, both appear on the
+# screen. In a container, Docker connects them to the Docker daemon
+# instead:
+#
+#    inside the container                    on the host
+#   +------------------------+       +---------------------------------+
+#   | main process:          |       | Docker daemon                   |
+#   | generate-logs.sh       | stdout|  reads each line, and adds:     |
+#   | printf "EARLY_STDOUT"  +------>|    - the stream it came from    |
+#   |                        | stderr|    - the time it was received   |
+#   | printf "..." >&2       +------>|  hands it to the logging driver |
+#   +------------------------+       |               |                 |
+#                                    |               v                 |
+#                                    | json-file writes it to          |
+#                                    | /var/lib/docker/containers/ID/  |
+#                                    |   ID-json.log                   |
+#                                    +---------------------------------+
+#
+# A log record is one line that the main process wrote to stdout or
+# stderr, stored with its stream and time. json-file stores each record
+# as one line of JSON, shown here on two lines:
+#
+#   {"log":"EARLY_STDOUT\n","stream":"stdout",
+#    "time":"2026-11-26T09:15:02.100000000Z"}
+#
+# docker container logs asks the daemon to read the records back. It
+# prints stdout records on its own stdout, and stderr records on its
+# own stderr. --timestamps shows each record's time, and --tail and
+# --since choose records by position and by time.
+#
+# The application does nothing special to log: it just prints. Docker's
+# convention is that a program in a container logs by writing to stdout
+# and stderr, and Docker captures what it writes. Programs that the main
+# process starts inherit its stdout and stderr, so what they print is
+# captured too. (printf is built into Bash, so here the main process
+# itself does the writing.)
+#
+# A logging driver is the part of Docker that receives a container's
+# log records and decides where they go. docker container logs does not
+# ask the container for its output: it reads the records that the
+# driver saved. So it works only if the driver keeps them on this
+# machine:
+#
+#   json-file, journald   keep the records on this machine, so docker
+#                         container logs can read them.
+#   syslog, awslogs       send the records to another system. Docker
+#                         also keeps a local copy unless an
+#                         administrator turns it off; without that
+#                         copy, docker container logs has nothing to
+#                         read.
+#   none                  throws the records away.
+#
+# The container uses json-file, Docker's own default, so the lesson
+# behaves the same whatever the daemon's default is:
+#
+#   --log-driver json-file   chooses the driver for this container
+#                            only; the daemon default is unchanged.
+#
+# The container runs without --tty (lesson 02), so stdout and stderr
+# stay separate streams. docker container logs writes each one to the
+# matching stream on the host, where > and 2> can capture them apart.
+#
+# Options of docker container logs choose which records to show:
+#
+#   --timestamps         prefixes each record with the time Docker
+#                        recorded it.
+#   --tail 2             shows only the last two records.
+#   --since TIME         shows only records recorded at or after TIME.
+#   --follow --tail 0    shows no old records, then prints new ones as
+#                        they arrive. Ctrl-C stops only the client;
+#                        the container keeps running.
+#
+# Finally, the lesson stops the container and shows that its logs
+# remain readable until the container is removed. The lesson removes
+# everything that it creates, including the logs-test image, but always
+# keeps the base image, almalinux:10-minimal.
+
 # Stop on unexpected failures, unset variables and failed pipelines.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
 # die reports errors; cleanup_add/cleanup_cancel undo only resources this
 # run owns, including on unexpected failure, Ctrl-C (130) or TERM (143).
-source "$(dirname "${BASH_SOURCE[0]}")/bash-utilities.sh"
+source ./bash-utilities.sh
 
+# Check the prerequisites: that the commands the script runs are
+# installed, that docker can reach the Docker daemon, that no image or
+# container already uses a name that the script creates, and that the
+# base image, if it is already here, is built for the daemon's CPU. If
+# a check fails, inspect what it names and fix it by hand before
+# running the script again.
 echo '12-docker-logs: retrieve, filter and follow container output'
-# Run on the host: bash /path/to/12-docker-logs.sh
-# Needs Bash, GNU date/coreutils and access to a Linux Docker daemon.
-# Network access to the registry is needed only if the base is absent.
-# Docker access may require sudo. No ports, host mounts or host settings
-# change; rootless Docker needs no bridge-network or mount workaround.
-# All commands run on the host; bash -c below runs INSIDE the container.
-die_if_not_available date mktemp rm cat sleep
+die_if_not_available dirname mktemp rm cat sleep grep cut sort head
 die_if_not_docker_available
-date --date='2000-01-01T00:00:00.000000001Z' +%s%N >/dev/null
+die_if_docker_image_exists logs-test
 die_if_docker_container_exists docker-basics-logs
+die_if_image_not_native almalinux:10-minimal
 
-# 1. Output and logging drivers
-# docker container logs (short alias: docker logs) retrieves captured
-# stdout/stderr from the container command and children that inherit
-# those streams. It does not discover arbitrary application log files.
-# Retrieval depends on the logging driver or its local dual-logging cache.
-# Remote drivers with caching disabled, the none driver, retention limits
-# and lost log writes can prevent retrieval. Full retrieval means the
-# records still retained, not an unlimited historical archive.
-# https://docs.docker.com/reference/cli/docker/container/logs/
-# https://docs.docker.com/engine/logging/
-# https://docs.docker.com/engine/logging/dual-logging/
+# 1. Explore logging drivers and output
+# Print the docker daemon's default logging driver.
 DEFAULT_DRIVER=$(docker info --format '{{.LoggingDriver}}')
 echo "Daemon default logging driver: $DEFAULT_DRIVER"
-# Use a known readable driver for this small container only; this does
-# not change the daemon default. Inspect the effective choice below.
-# Driver selection/rotation administration and external collection are
-# further study: do not edit daemon.json or Docker-managed log files here.
-BASE='almalinux:10-minimal'
-pull_image_if_absent "$BASE"
-die_if_image_not_native "$BASE"
+
+# Create a temporary directory on the host for the stdout and stderr
+# files that section 2 writes. It has nothing to do with Docker: the
+# script just needs somewhere to keep them.
 SCRATCH=$(mktemp --directory --tmpdir docker-basics-logs.XXXXXX)
 cleanup_add scratch rm -r -- "$SCRATCH"
 echo "Temporary capture directory: $SCRATCH"
 
-# Single quotes pass this program literally: $n expands in the container,
-# not on the host. printf writes stdout by default; >&2 selects stderr.
-# No --tty (-t) is used: a TTY would merge the two streams. Control files
-# let exec request events, while the MAIN process prints every log marker.
-# The sleep calls only bound polling/production rate; no filter boundary
-# depends on assuming that a sleep establishes timestamp ordering.
-ID=$(docker container create --name docker-basics-logs \
-  --network none --log-driver json-file "$BASE" bash -c '
-  set -euo pipefail
-  stop_main() { printf "STOPPED_MAIN\n"; exit 0; }
-  trap stop_main TERM
-  printf "APP_FILE_ONLY\n" > /tmp/application.log
-  printf "EARLY_STDOUT\n"
-  printf "EARLY_STDERR\n" >&2
-  until [[ -f /tmp/late ]]; do sleep 0.1; done
-  printf "LATE_STDOUT\n"
-  printf "LATE_STDERR\n" >&2
-  until [[ -f /tmp/follow ]]; do sleep 0.1; done
-  n=0
-  until [[ -f /tmp/after-follow ]]; do
-    n=$((n + 1))
-    printf "LIVE_STDOUT_%03d\n" "$n"
-    printf "LIVE_STDERR_%03d\n" "$n" >&2
-    sleep 1
-  done
-  printf "AFTER_FOLLOW_MAIN\n"
-  while :; do sleep 0.1; done
-')
-cleanup_add logs-container docker container rm --force "$ID"
-echo "Owned logs container: $ID"
-docker container start "$ID"
-DRIVER=$(docker container inspect --format '{{.HostConfig.LogConfig.Type}}' "$ID")
-TTY=$(docker container inspect --format '{{.Config.Tty}}' "$ID")
+# Read logs-test/Dockerfile and logs-test/generate-logs.sh. The image
+# copies the script in, and its CMD runs it.
+echo 'Building logs-test...'
+docker image build --tag logs-test ./logs-test
+cleanup_add logs-image docker image rm logs-test:latest
+
+# No command follows the image name, so CMD runs generate-logs.sh as the
+# main process. There is no --tty, so stdout and stderr stay separate.
+# --detach starts the container in the background and prints its ID.
+# There is no --rm: section 4 reads the logs of the stopped container.
+docker container run --detach --name docker-basics-logs \
+  --log-driver json-file logs-test
+cleanup_add logs-container docker container rm --force docker-basics-logs
+DRIVER=$(docker container inspect --format '{{.HostConfig.LogConfig.Type}}' docker-basics-logs)
+TTY=$(docker container inspect --format '{{.Config.Tty}}' docker-basics-logs)
 [[ $DRIVER == json-file && $TTY == false ]] || die 'Expected json-file logging without a TTY.'
 echo "Container logging driver: $DRIVER; TTY: $TTY"
 
-# wait_for_marker marker: bound readiness by 100 attempts. A failed logs
-# request is fatal, rather than being mistaken for a not-yet-ready app.
-# 2>&1 combines the client streams ONLY for searches, after capture.
+# wait_for_marker MARKER: wait until the container's logs contain MARKER.
+# docker container run --detach and docker container exec return before
+# the main process has printed what they lead to, so logs read straight
+# away could miss those records. The function reads the logs every 0.1
+# seconds, and stops the script if MARKER has not appeared after 100
+# tries, about 10 seconds. 2>&1 merges the stderr records into stdout,
+# so one search finds a marker from either stream.
 wait_for_marker() {
   local marker=$1 output attempt
   for attempt in {1..100}; do
-    output=$(docker container logs "$ID" 2>&1)
+    output=$(docker container logs docker-basics-logs 2>&1)
     [[ $output == *"$marker"* ]] && return 0
     sleep 0.1
   done
@@ -114,117 +186,187 @@ wait_for_marker EARLY_STDOUT
 wait_for_marker EARLY_STDERR
 read -r -p 'Press ENTER to continue...'
 
-# 2. Full retrieval and what is absent
-# Without --follow, logs prints the retained records and returns. On a
-# non-TTY container, the client writes each stream to its corresponding
-# host descriptor. > captures stdout; 2> captures stderr separately.
-echo 'Retrieving all current logs into separate host captures...'
-docker container logs "$ID" > "$SCRATCH/stdout" 2> "$SCRATCH/stderr"
+# 2. What is logged, and what is not
+# docker container logs gives back exactly what the main process wrote
+# to stdout and stderr, with the two streams kept apart. Anything else,
+# like a file the application writes or the output of docker container
+# exec, never becomes a log record.
+echo 'Retrieving all current logs into files for stdout and stderr...'
+# Get the logs from the container and redirect stderr and stdout to different files.
+docker container logs docker-basics-logs > "$SCRATCH/stdout" 2> "$SCRATCH/stderr"
+
+# Read the contents of stdout and stderr files into shell variables.
 STDOUT=$(<"$SCRATCH/stdout")
 STDERR=$(<"$SCRATCH/stderr")
+
+# At this point the script in the container would only have printed
+# the two marker strings 'EARLY_STDOUT' and 'EARLY_STDERR' to the
+# stdout and stderr respectively. It is waiting for the file /tmp/late
+# to be created in the container to proceed. The check below confirms
+# this.
 [[ $STDOUT == EARLY_STDOUT && $STDERR == EARLY_STDERR ]] || \
   die 'Expected exactly one main-process marker on each separate stream.'
+
+# Print the contents of the logs so far.
 echo 'stdout:'; cat "$SCRATCH/stdout"
 echo 'stderr:'; cat "$SCRATCH/stderr"
-# exec starts a separate attachment. Its printed output is visible here,
-# but is absent from logs. cat reads an application file explicitly; the
-# file itself was not automatically captured by Docker either.
-echo 'Reading the application file and separate exec output:'
-FILE_TEXT=$(docker container exec "$ID" cat /tmp/application.log)
+
+# The file /tmp/application.log in the container is written to by
+# the shell script running inside the container when the script
+# starts. This text however does not show up in docker container
+# logs, which shows only what the main process wrote to stdout and
+# stderr. To see the contents of the file, you need to read it
+# explicitly from inside the container. This is done using docker
+# container exec, which runs cat inside the container.
+echo 'Get the contents of the application log (/tmp/application.log) from the container:'
+FILE_TEXT=$(docker container exec docker-basics-logs cat /tmp/application.log)
 [[ $FILE_TEXT == APP_FILE_ONLY ]] || die 'Application file content differs.'
 printf '%s\n' "$FILE_TEXT"
-EXEC_TEXT=$(docker container exec "$ID" printf 'EXEC_ATTACHMENT_ONLY\n')
+
+# The output of a command started with docker container exec goes back
+# to the exec client, here captured in EXEC_TEXT, not into the logs.
+echo 'Run printf in the container with docker container exec:'
+EXEC_TEXT=$(docker container exec docker-basics-logs printf 'EXEC_ATTACHMENT_ONLY\n')
 [[ $EXEC_TEXT == EXEC_ATTACHMENT_ONLY ]] || die 'Exec attachment content differs.'
 printf '%s\n' "$EXEC_TEXT"
-ALL=$(docker container logs "$ID" 2>&1)
+
+# Verify that the logs don't contain the strings generated by the two examples
+# above.
+ALL=$(docker container logs docker-basics-logs 2>&1)
 [[ $ALL != *APP_FILE_ONLY* && $ALL != *EXEC_ATTACHMENT_ONLY* ]] || \
   die 'File/exec output unexpectedly appeared in the main process logs.'
 echo 'Verified separate stdout/stderr and absence of file/exec-only output.'
 
 # 3. Timestamps, tail and since
-# --timestamps (-t for this command) adds Docker RFC3339Nano timestamps.
-# The same short -t means --tty on create/run: options belong to commands.
-# Save the latest observed EARLY timestamp, then add one nanosecond to
-# form a boundary strictly after both early records. GNU date converts
-# the timestamp to integer epoch nanoseconds; Bash integer arithmetic
-# computes seconds and the nine-digit fractional part for --since.
-TIMESTAMPED=$(docker container logs --timestamps "$ID" 2>&1)
-echo 'Timestamped early records:'
-printf '%s\n' "$TIMESTAMPED"
-LATEST_EARLY=0
-COUNT=0
-while read -r STAMP MARKER; do
-  [[ $STAMP =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*\.[0-9]{9}Z$ ]] || die 'Missing RFC3339Nano timestamp.'
-  [[ $MARKER == EARLY_STDOUT || $MARKER == EARLY_STDERR ]] || die 'Unexpected timestamped marker.'
-  NS=$(date --date="$STAMP" +%s%N)
-  ((NS > LATEST_EARLY)) && LATEST_EARLY=$NS
-  COUNT=$((COUNT + 1))
-done <<< "$TIMESTAMPED"
-[[ $COUNT -eq 2 ]] || die 'Expected two timestamped early records.'
-BOUNDARY_NS=$((LATEST_EARLY + 1))
-printf -v SINCE '%d.%09d' "$((BOUNDARY_NS / 1000000000))" "$((BOUNDARY_NS % 1000000000))"
-# exec only creates the request file. The main process emits late logs.
-docker container exec "$ID" touch /tmp/late
+
+# The script running in the container should be running in a loop
+# waiting for the file /tmp/late to be created inside the container.
+# To allow it to continue, create the file in the container using
+# docker container exec.
+docker container exec docker-basics-logs touch /tmp/late
+# Wait for the script in the container to print the late markers to
+# stdout and stderr.
 wait_for_marker LATE_STDOUT
 wait_for_marker LATE_STDERR
-# Check observed late timestamps really fall beyond the selected boundary;
-# this catches a clock anomaly rather than claiming that elapsed sleep did.
-TIMESTAMPED=$(docker container logs --timestamps "$ID" 2>&1)
-LATE_COUNT=0
-while read -r STAMP MARKER; do
-  if [[ $MARKER == LATE_STDOUT || $MARKER == LATE_STDERR ]]; then
-    NS=$(date --date="$STAMP" +%s%N)
-    [[ $NS -gt $BOUNDARY_NS ]] || die 'Late record does not follow the observed time boundary.'
-    LATE_COUNT=$((LATE_COUNT + 1))
-  fi
-done <<< "$TIMESTAMPED"
-[[ $LATE_COUNT -eq 2 ]] || die 'Expected two timestamped late records.'
-# --tail (-n) limits the last retained lines. After both late markers are
-# observed, the last two records must contain those markers and no early
-# ones. 2>&1 is deliberate here because this example compares both streams.
-TAIL=$(docker container logs --tail 2 "$ID" 2>&1)
-echo 'Last two retained records (--tail 2):'
+
+# Docker also records the time at which it received each message, and
+# the logging driver (json-file) stores it with the record. To see
+# the times, add the --timestamps flag (short form: -t) to docker
+# container logs. It prints every record as usual, with its time in
+# front of it, in RFC 3339 format with nanoseconds, in UTC. For
+# create and run, -t means --tty instead. The output is kept in the
+# variable TIMESTAMPED, because the --since step below takes its time
+# from it.
+TIMESTAMPED=$(docker container logs --timestamps docker-basics-logs 2>&1)
+echo 'Timestamped records:'
+printf '%s\n' "$TIMESTAMPED"
+
+# Use --tail <number> (short form: -n) to show only the last <number>
+# records; the last two in this case.
+
+# Get the last two log records from the container.
+TAIL=$(docker container logs --tail 2 docker-basics-logs 2>&1)
+echo 'Last two records (--tail 2):'
 printf '%s\n' "$TAIL"
-[[ $TAIL == *LATE_STDOUT* && $TAIL == *LATE_STDERR* && $TAIL != *EARLY_* ]] || die 'Tail included/excluded the wrong markers.'
-# Absolute epoch seconds.nanoseconds avoids a relative duration moving
-# between requests or a client-local timezone assumption. RFC3339 dates
-# with Z/offset and relative durations such as 10m are also accepted.
-FILTERED=$(docker container logs --since "$SINCE" "$ID" 2>&1)
-echo "Records since observed boundary $SINCE:"
+
+# Verify that the last two records are the late markers, and that the
+# early markers are not included. The script in the container is now
+# waiting for /tmp/follow, and prints nothing more until section 4
+# creates it.
+[[ $TAIL == *LATE_STDOUT* && $TAIL == *LATE_STDERR* &&
+   $TAIL != *EARLY_* ]] ||
+  die 'Tail included/excluded the wrong markers.'
+
+# Use --since <time> to show only the records that Docker recorded at
+# or after <time>. Here <time> is the timestamp of the first late
+# record, which the script takes from the timestamped output above.
+# If you were doing this by hand, you could just copy that timestamp
+# from the output, for example:
+#   docker container logs --since 2026-11-29T10:15:03.123456789Z docker-basics-logs
+# Docker recorded the early records before that time, so --since
+# leaves them out. Docker's timestamps all have the same width, so
+# sort puts the earliest first. You can also give --since a duration,
+# such as 10m for the last ten minutes.
+
+# Find the timestamp of the first late record from the timestamped output.
+SINCE=$(grep ' LATE_' <<< "$TIMESTAMPED" | cut --delimiter=' ' --fields=1 |
+  sort | head --lines=1)
+
+# Get all the log entries since the timestamp of the first late record.
+FILTERED=$(docker container logs --since "$SINCE" docker-basics-logs 2>&1)
+echo "Records since $SINCE (--since):"
 printf '%s\n' "$FILTERED"
-[[ $FILTERED == *LATE_STDOUT* && $FILTERED == *LATE_STDERR* && $FILTERED != *EARLY_* ]] || die 'Since included/excluded the wrong markers.'
+
+# Verify that the filtered output includes the late markers and
+# excludes the early markers.
+[[ $FILTERED == *LATE_STDOUT* && $FILTERED == *LATE_STDERR* &&
+   $FILTERED != *EARLY_* ]] ||
+  die 'Since included/excluded the wrong markers.'
 echo 'Verified timestamps, tail and since include late markers and exclude early markers.'
 
-# 4. Follow new output; interrupt only the client
-# --follow (-f) stays attached as new records arrive. --tail 0 omits old
-# records, so the LIVE markers below prove new output, rather than replay.
-# The main process produces a pair each second after this control request.
-# Press Ctrl-C after seeing LIVE_STDOUT and LIVE_STDERR. As in lesson 04,
-# temporarily ignore the script's INT while the foreground client handles
-# it, then restore the cleanup helper's normal Ctrl-C behavior immediately.
+# 4. Tailing new output with --follow
+
+# Use --follow (short form: -f) to keep docker container logs running,
+# printing each new record as the main process writes it, as
+# tail --follow does for a file. Add --tail 0 so that it prints none of
+# the old records first: everything you see is new output.
+#
+# Pressing Ctrl-C stops only 'docker container logs', the client on
+# the host. The container, and the main process in it, keeps running.
 echo 'Follow fresh LIVE markers, then press Ctrl-C to continue the lesson.'
 read -r -p 'Press ENTER to continue...'
-docker container exec "$ID" touch /tmp/follow
-trap ':' INT
+
+# Create /tmp/follow in the container. The script in the container
+# is in a loop waiting for the file to exist. The script then prints a
+# LIVE_STDOUT_<n> and a LIVE_STDERR_<n> record every second, until
+# /tmp/after-follow is created below.
+docker container exec docker-basics-logs touch /tmp/follow
+
+# Run docker container logs with --follow and --tail 0. This command
+# keeps running until Ctrl-C is pressed by the user.
+
+# To prevent this script from exiting on Ctrl-C, trap SIGINT and run
+# true (a noop that does nothing). The Ctrl-C SIGINT is however sent to
+# docker container logs which *will* exit. This is because pressing
+# Ctrl-C sends SIGINT to all processes in the foreground process
+# group, which includes both this script and docker container logs.
+# The trap prevents this script from exiting, but docker container
+# logs will exit on SIGINT.
+trap 'true' INT
+
+# Run docker container logs with --follow and --tail 0, and get its
+# exit status in the variable FOLLOW_STATUS. The exit status is 0 on
+# normal completion, 130 on Ctrl-C, and 143 on SIGTERM. The script
+# checks that the exit status is either 0 or 130, and dies otherwise.
 FOLLOW_STATUS=0
-docker container logs --follow --tail 0 "$ID" || FOLLOW_STATUS=$?
+docker container logs --follow --tail 0 docker-basics-logs || FOLLOW_STATUS=$?
 trap 'exit 130' INT
-[[ $FOLLOW_STATUS -eq 0 || $FOLLOW_STATUS -eq 130 ]] || die "Follow failed with status $FOLLOW_STATUS."
-STATE=$(docker container inspect --format '{{.State.Running}}' "$ID")
-[[ $STATE == true ]] || die 'Interrupting the logs client stopped the container.'
-docker container exec "$ID" touch /tmp/after-follow
+[[ $FOLLOW_STATUS -eq 0 || $FOLLOW_STATUS -eq 130 ]] ||
+  die "Follow failed with status $FOLLOW_STATUS."
+
+# Verify that the container itself is still running after Ctrl-C.
+STATE=$(docker container inspect --format '{{.State.Running}}' docker-basics-logs)
+[[ $STATE == true ]] ||
+  die 'Interrupting the logs client stopped the container.'
+
+# Create /tmp/after-follow. The script is checking for the existence
+# of this file in the container, and stops printing LIVE markers when
+# it sees the file. The script then prints AFTER_FOLLOW_MAIN and
+# enters a loop waiting for TERM.
+docker container exec docker-basics-logs touch /tmp/after-follow
 wait_for_marker AFTER_FOLLOW_MAIN
 echo 'Verified container still running and main process produced AFTER_FOLLOW_MAIN.'
 read -r -p 'Press ENTER to continue...'
 
 # stop asks the main process to exit (TERM here), then kills it if its
 # timeout expires. Our trap prints a final marker and exits normally.
-# No --rm was used: the stopped container remains available for logs.
-docker container stop --timeout 5 "$ID"
-STATE=$(docker container inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$ID")
-[[ $STATE == 'exited 0' ]] || die "Expected a clean stop; got $STATE."
+docker container stop --timeout 5 docker-basics-logs
+
+# The container has stopped, but Docker keeps its logs until the
+# container is removed.
+docker container ls --all --filter name=docker-basics-logs
 echo 'Retained logs after container stop, before removal:'
-STOPPED=$(docker container logs "$ID" 2>&1)
+STOPPED=$(docker container logs docker-basics-logs 2>&1)
 printf '%s\n' "$STOPPED"
 for MARKER in EARLY_STDOUT EARLY_STDERR LATE_STDOUT LATE_STDERR LIVE_STDOUT_ LIVE_STDERR_ AFTER_FOLLOW_MAIN STOPPED_MAIN; do
   [[ $STOPPED == *"$MARKER"* ]] || die "Stopped-container logs lack $MARKER."
@@ -234,21 +376,28 @@ echo 'Verified retained logs remain readable after a clean container stop.'
 read -r -p 'Press ENTER to continue...'
 
 # 5. Visible cleanup
-# Remove only the id this run owns; then its captures and an added base.
-# An existing base remains untouched. There is no build in this lesson.
+# Remove the container before its image; then the captures. Build cache
+# may remain; the base image, almalinux:10-minimal, stays.
 echo 'Removing the stopped demonstration container...'
-docker container rm "$ID"
+docker container rm docker-basics-logs
 cleanup_cancel logs-container
+echo 'Removing logs-test:latest...'
+docker image rm logs-test:latest
+cleanup_cancel logs-image
 echo 'Removing temporary host captures...'
 rm -r -- "$SCRATCH"
 cleanup_cancel scratch
-remove_pulled_image "$BASE"
-echo 'Lesson complete; owned container, added base and temporary captures removed.'
+echo 'Lesson complete; owned container, image and temporary captures removed.'
 # A killed client can leave its container alive. EXIT cleanup handles
 # ordinary errors/signals, but cannot handle SIGKILL or power loss.
 # Inspect leftovers before removing any resource you still need:
 #   docker container inspect docker-basics-logs
 #   docker container logs docker-basics-logs
+#   docker image ls logs-test
+# Remove only confirmed leftovers:
 #   docker container rm --force docker-basics-logs
-#   docker image inspect almalinux:10-minimal
-# Remove that base only if you know the interrupted run added it.
+#   docker image rm logs-test:latest
+# References:
+# https://docs.docker.com/reference/cli/docker/container/logs/
+# https://docs.docker.com/engine/logging/
+# https://docs.docker.com/engine/logging/dual-logging/

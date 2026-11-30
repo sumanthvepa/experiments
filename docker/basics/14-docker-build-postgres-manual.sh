@@ -88,7 +88,7 @@ fi
 printf '%s  %s\n' "$GOSU_SHA" "$GOSU" | sha256sum --check
 
 # 2. Build PGDG's PG16 package layout, without obsolete EL9 module commands.
-pull_image_if_absent almalinux:10-minimal
+pull_image_if_absent_and_keep almalinux:10-minimal
 die_if_image_not_native almalinux:10-minimal
 cleanup_add postgres-image remove_owned_image postgres-manual
 docker image build --tag postgres-manual --build-arg "ARCH_SUFFIX=$ARCH_SUFFIX" "$CONTEXT"
@@ -173,7 +173,7 @@ cleanup_cancel postgres-container
 remove_owned_image postgres-manual
 cleanup_cancel postgres-image
 echo 'Lesson complete; owned container, images and temporary context removed on exit.'
-# EXIT also removes a newly pulled base and the context; build cache remains.
+# EXIT also removes the context. The base image and build cache remain.
 # SIGKILL cannot run traps. Inspect leftovers (docker container inspect
 # postgres-manual-test; docker image ls postgres-manual) before removing
 # only resources you can identify as this run's. Never prune other work.

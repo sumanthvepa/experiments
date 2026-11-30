@@ -313,6 +313,6 @@ remove_app_image
 cleanup_cancel networking-app-image
 clean_up_existing_image
 echo 'Networking tutorial complete; owned resources removed.'
-# EXIT removes the owned temporary build context and a base pulled by this
-# run. Ctrl-C/TERM return 130/143 with cleanup. SIGKILL cannot run traps:
+# EXIT removes the owned temporary build context; the base image is kept.
+# Ctrl-C/TERM return 130/143 with cleanup. SIGKILL cannot run traps:
 # inspect identified leftovers manually; never prune unrelated resources.

@@ -190,13 +190,13 @@ docker container stats --no-stream 'docker-basics-nginx'
 # Ctrl-C sends SIGINT to the script as well as to docker container
 # stats. Bash normally carries on when the command stops, but the
 # trap makes sure that the script is not stopped with it. The trap
-# runs the : command, which does nothing. Afterwards, restore the
+# runs the true command, which does nothing. Afterwards, restore the
 # cleanup helper's trap, which exits with status 130 on Ctrl-C.
 # stats may return 0 or 130 after Ctrl-C. Accept either, but stop on
 # other errors even though this command is exempt from set -e.
 echo 'docker container stats will run until you press Ctrl-C.'
 read -r -p 'Press ENTER to continue...'
-trap ':' SIGINT
+trap 'true' SIGINT
 STATS_STATUS=0
 docker container stats 'docker-basics-nginx' || STATS_STATUS=$?
 trap 'exit 130' INT

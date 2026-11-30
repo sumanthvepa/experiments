@@ -135,6 +135,6 @@ STATUS=$(docker container wait "$POSTGRES_CONTAINER_ID")
 clean_up_existing_container
 clean_up_existing_image
 echo 'Lesson complete; owned PostgreSQL resources removed on exit.'
-# EXIT removes only this run's temporary context and any base it pulled.
+# EXIT removes only this run's temporary context; the base image is kept.
 # Build cache may remain. Ctrl-C returns 130. SIGKILL cannot run traps:
 # inspect identified leftovers before removing by ID/tag; never prune.

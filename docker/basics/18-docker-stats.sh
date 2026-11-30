@@ -155,13 +155,12 @@ stop_and_remove_flask_test_container "$ID"
 echo 'Removing the image built by this run...'
 remove_flask_owned_image flask-test
 cleanup_cancel flask-image
-remove_pulled_image almalinux:10-minimal
-echo 'Lesson complete; owned container and added images removed.'
+echo 'Lesson complete; owned container and image removed.'
 # EXIT also cleans up failures/signals. SIGKILL/power loss cannot run it;
 # inspect possible leftovers before removing resources you still need:
 #   docker container inspect stats-test
 #   docker container logs stats-test
 #   docker container rm --force stats-test
-#   docker image inspect flask-test almalinux:10-minimal
+#   docker image inspect flask-test
 # Remove only tags you know the interrupted run added. Build cache may
 # remain; no daemon-wide prune is needed.

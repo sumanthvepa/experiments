@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 # Covers the complete application plus the preserved built-in/DB examples.
 # Ctrl-C exits; no stream continues after it, so continue is inapplicable.

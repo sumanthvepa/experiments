@@ -50,8 +50,6 @@ USER_IMAGE='identity-user'
 GOSU_IMAGE='identity-gosu'
 OWNER_LABEL=io.github.svepa.docker-basics.identity-run
 RUN_TOKEN="identity-$$-$RANDOM"
-BASE_ID=
-BASE_CREATED=no
 declare -A CONTAINER_IDS=() IMAGE_IDS=()
 die_if_docker_image_exists "$USER_IMAGE:latest" "$GOSU_IMAGE:latest"
 die_if_docker_container_exists "$USER_IMAGE" "$GOSU_IMAGE"
@@ -71,28 +69,23 @@ remove_owned_container() {
   docker container rm --force "$existing" || return $?
 }
 # Arguments: image tag. Labels protect lesson tags; the saved ID protects
-# against replacing a tag after build. Pre-existing base images are exempt.
+# against replacing a tag after build.
 remove_owned_image() {
   local tag=$1 existing owner expected=${IMAGE_IDS[$1]:-}
   existing=$(docker image ls --quiet "$tag") || return $?
   [[ -n $existing ]] || return 0
   existing=$(docker image inspect --format '{{.Id}}' "$tag") || return $?
-  if [[ $tag == "$BASE" ]]; then
-    expected=$BASE_ID
-  else
-    owner=$(docker image inspect --format "{{index .Config.Labels \"$OWNER_LABEL\"}}" "$tag") || return $?
-    [[ $owner == "$RUN_TOKEN" ]] || { echo "Refusing to remove changed image $tag." >&2; return 1; }
-  fi
+  owner=$(docker image inspect --format "{{index .Config.Labels \"$OWNER_LABEL\"}}" "$tag") || return $?
+  [[ $owner == "$RUN_TOKEN" ]] || { echo "Refusing to remove changed image $tag." >&2; return 1; }
   [[ -z $expected || $existing == "$expected" ]] || { echo "Refusing to remove replaced image $tag." >&2; return 1; }
   docker image rm "$tag" || return $?
 }
+# The base image is pulled if absent and always kept, even if this run
+# pulled it.
 EXISTING=$(docker image ls --quiet "$BASE")
 if [[ -z $EXISTING ]]; then
-  cleanup_add identity-base remove_owned_image "$BASE"
-  BASE_CREATED=yes
   timeout --foreground 300 docker image pull "$BASE"
 fi
-BASE_ID=$(docker image inspect --format '{{.Id}}' "$BASE")
 die_if_image_not_native "$BASE"
 
 # Access to a rootful Docker daemon
@@ -251,16 +244,12 @@ for IMAGE in "$GOSU_IMAGE" "$USER_IMAGE"; do
 done
 rm --recursive --force -- "$SCRATCH"
 cleanup_cancel identity-files
-if [[ $BASE_CREATED == yes ]]; then
-  remove_owned_image "$BASE"
-  cleanup_cancel identity-base
-fi
 echo 'Identity lesson complete; owned resources removed.'
 # SIGKILL cannot run traps. Inspect leftovers before removing confirmed
 # owned IDs/tags: docker container inspect identity-user identity-gosu
-# docker image inspect identity-user identity-gosu almalinux:10-minimal
+# docker image inspect identity-user identity-gosu
 # Check the identity-run label, then docker container rm --force ID and
-# docker image rm TAG. Remove the base only if this run pulled it. Inspect
+# docker image rm TAG. Keep the base image, almalinux:10-minimal. Inspect
 # the printed private context before removing it. Never prune other work.
 
 # A rootless Docker daemon

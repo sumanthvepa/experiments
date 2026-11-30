@@ -108,7 +108,7 @@ cleanup_cancel postgres-test-container
 POSTGRES_TEST_CONTAINER_ID=
 clean_up_existing_image
 echo 'Lesson complete; owned containers, images and temporary context removed on exit.'
-# EXIT removes the temporary context and a base pulled by this run, while
-# preserving an existing base. Build cache may remain. SIGKILL cannot run
+# EXIT removes the temporary context. The base image, almalinux:10-minimal,
+# is always kept. Build cache may remain. SIGKILL cannot run
 # traps; inspect postgres-test-test and postgres-test before removing only
 # identified leftovers by ID/tag. Never prune unrelated resources.

@@ -90,7 +90,7 @@ remove_owned_image() {
   fi
   docker image rm "$tag" || return $?
 }
-pull_image_if_absent "$BASE"
+pull_image_if_absent_and_keep "$BASE"
 die_if_image_not_native "$BASE"
 
 # 1. Build an image with labels, then inspect its complete JSON metadata
@@ -284,7 +284,7 @@ read -r -p 'Press ENTER to continue...'
 
 # 6. Visible cleanup removes only this run's containers, network and image tags
 # Remove containers before their network and image. Keep fallbacks until
-# each removal succeeds; a base that existed at startup is left untouched.
+# each removal succeeds. The base image, almalinux:10-minimal, is kept.
 docker container rm "$AMBIGUOUS_ID"
 cleanup_cancel inspect-ambiguous
 docker container stop "$ID"
@@ -296,12 +296,11 @@ cleanup_cancel inspect-network
 echo 'Verified endpoints removed before owned network removal.'
 remove_owned_image "$IMAGE:latest"
 cleanup_cancel inspect-image
-remove_pulled_image "$BASE"
 echo 'Lesson complete; owned inspection resources removed.'
 # SIGKILL cannot run traps; a killed Docker client can leave a container.
 # Inspect suspected leftovers first:
 # docker container inspect nginx-test-container docker-basics-nginx
-# docker image inspect docker-basics-nginx almalinux:10-minimal
+# docker image inspect docker-basics-nginx
 # docker network inspect docker-basics-inspect-network
 # Then remove only confirmed lesson-owned containers/networks by ID and image tags:
 # docker container rm --force ID

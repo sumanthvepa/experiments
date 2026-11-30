@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 1800
 source [file join [file dirname [info script]] tutorial-test.tcl]
 
@@ -155,7 +156,7 @@ switch -- [scenario] {
     start_tutorial
     exercise_stream
     answer_pause {Press ENTER to stop the service and clean up...}
-    wait_for {Lesson complete; owned container and added images removed.}
+    wait_for {Lesson complete; owned container and image removed.}
     finish_tutorial 0
   }
 }

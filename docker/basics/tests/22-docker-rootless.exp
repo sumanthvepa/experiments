@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 # Ctrl-C ends this lesson; no stream continues, so continue is inapplicable.
 source [file join [file dirname [info script]] tutorial-test.tcl]

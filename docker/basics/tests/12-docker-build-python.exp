@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 1800
 source [file join [file dirname [info script]] tutorial-test.tcl]
 
@@ -98,7 +99,7 @@ switch -- [scenario] {
   }
   interrupt {
     # Interrupt at a reader pause after the image exists. The runner
-    # verifies removal of both it and a newly pulled base.
+    # verifies that it is removed; the base image may stay.
     start_tutorial
     wait_for -time 900 {Press ENTER to continue...}
     press_ctrl_c

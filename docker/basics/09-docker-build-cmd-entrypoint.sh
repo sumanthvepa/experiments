@@ -55,7 +55,7 @@
 # starting it, then checks for the exit status the lesson predicts. Most
 # of the remaining code is safety scaffolding: it refuses to touch
 # existing images or containers, removes everything it creates, and
-# keeps a base image that was already present.
+# always keeps the base image, almalinux:10-minimal.
 #
 # Reference: https://docs.docker.com/reference/dockerfile/#entrypoint
 
@@ -76,10 +76,10 @@ die_if_not_docker_available
 die_if_docker_image_exists dig-cmd dig-entrypoint printf-defaults
 die_if_docker_container_exists docker-basics-dig
 
-# Both Dockerfiles build FROM this base image. Keep it if you already
-# have it; if the lesson pulls it, remove it again at the end.
+# Both Dockerfiles build FROM this base image. The lesson pulls it if
+# it is not here yet, and always keeps it.
 BASE='almalinux:10-minimal'
-pull_image_if_absent "$BASE"
+pull_image_if_absent_and_keep "$BASE"
 die_if_image_not_native "$BASE"
 
 echo 'Building dig-cmd and dig-entrypoint (bind-utils supplies dig)...'
@@ -341,7 +341,7 @@ read -r -p 'Press ENTER to continue...'
 # Remove the images this lesson built, starting with printf-defaults,
 # which was built FROM dig-entrypoint. docker image rm removes a tag;
 # Docker deletes the image's layers once no other tag or image uses them.
-# The base image is removed only if this lesson pulled it.
+# The base image is kept.
 echo 'Removing demonstration images...'
 docker image rm printf-defaults:latest
 cleanup_cancel defaults-image
@@ -349,7 +349,6 @@ docker image rm dig-entrypoint:latest
 cleanup_cancel entrypoint-image
 docker image rm dig-cmd:latest
 cleanup_cancel cmd-image
-remove_pulled_image "$BASE"
 echo 'Lesson complete; owned containers and images removed.'
 
 # If this script is stopped with kill -9, or the computer loses power,
@@ -359,9 +358,6 @@ echo 'Lesson complete; owned containers and images removed.'
 #   docker image ls dig-cmd
 #   docker image ls dig-entrypoint
 #   docker image ls printf-defaults
-#   docker image ls almalinux
 # Remove only what you are sure that run created:
 #   docker container rm --force docker-basics-dig
 #   docker image rm printf-defaults dig-entrypoint dig-cmd
-# Remove the base image only if you did not have it before the run:
-#   docker image rm almalinux:10-minimal

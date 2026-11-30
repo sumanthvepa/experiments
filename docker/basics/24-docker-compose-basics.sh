@@ -37,7 +37,7 @@ echo '24-docker-compose-basics: configure and operate one HTTP application'
 # Tested on Fedora/aarch64 rootful Docker/classic overlay2. Other OS/CPU,
 # rootless, userns-remap and SELinux-enabled daemons remain untested.
 (( BASH_VERSINFO[0] >= 4 )) || die 'This lesson needs Bash 4 or later.'
-die_if_not_available python3 jq curl cmp mktemp rm dirname sleep cat
+die_if_not_available python3 jq curl cmp mktemp rm dirname sleep cat touch
 die_if_not_docker_available
 COMPOSE_VERSION=$(docker compose version --short)
 if [[ $COMPOSE_VERSION =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
@@ -80,7 +80,7 @@ ENV_FILE="$SCRATCH/interpolation.env"
 # lesson process; the reader's shell and configuration files are unchanged.
 unset COMPOSE24_MESSAGE COMPOSE24_UNUSED
 # The directory is private (mktemp's 0700); make its env file private too.
-(umask 077; : > "$ENV_FILE")
+(umask 077; touch "$ENV_FILE")
 printf 'Compose project: %s\nCompose file: %s\n' "$PROJECT" "$FILE"
 
 # Every project command uses precisely this file/project, including cleanup.

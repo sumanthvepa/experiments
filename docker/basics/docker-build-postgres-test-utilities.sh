@@ -99,8 +99,9 @@ download_gosu_binary() {
 
 # Arguments: optional image tag (postgres-test), optional future container
 # name (postgres-test-test). Refuse conflicts before downloads/pulls/builds.
-# Does not delete/reuse pre-existing images, containers or base images.
-# Each shell builds once; it owns a context, derived tag and optional base.
+# Does not delete/reuse pre-existing images or containers. The base
+# image, almalinux:10-minimal, is pulled if absent and always kept.
+# Each shell builds once; it owns a context and derived tag.
 download_and_build_postgres_test_image() {
   local tag=${1:-postgres-test} name=${2:-postgres-test-test}
   local daemon_arch
@@ -120,7 +121,7 @@ download_and_build_postgres_test_image() {
   mkdir -p "$POSTGRES_TEST_BUILD_CONTEXT/$ARCH_SUFFIX" || return $?
   download_postgres_repo_rpm || return $?
   download_gosu_binary || return $?
-  pull_image_if_absent almalinux:10-minimal
+  pull_image_if_absent_and_keep almalinux:10-minimal
   die_if_image_not_native almalinux:10-minimal
   POSTGRES_TEST_OWNED_IMAGE=$tag
   cleanup_add postgres-test-image remove_postgres_owned_tag "$tag"

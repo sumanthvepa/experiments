@@ -31,9 +31,9 @@ die_if_not_docker_available
 die_if_docker_container_exists docker-basics-volume-writer \
   docker-basics-volume-reader
 
-# The containers run almalinux:10-minimal. Keep it if you already have
-# it; if the lesson pulls it, remove it again at the end.
-pull_image_if_absent almalinux:10-minimal
+# The containers run almalinux:10-minimal. The lesson pulls it if it
+# is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 
 # Volume mounts
 
@@ -388,8 +388,6 @@ docker volume ls
 #   docker container rm --force docker-basics-volume-reader
 #   docker volume rm docker-basics-test-volume \
 #     docker-basics-copy-volume docker-basics-nocopy-volume
-# If you did not have almalinux:10-minimal before the run, remove it:
-#   docker image rm almalinux:10-minimal
 # A command reports an error if that resource was already removed.
 # Inspect an existing container before removing it, because a name
 # conflict may involve a container from another run.
@@ -405,5 +403,4 @@ docker volume rm 'docker-basics-test-volume' \
 cleanup_cancel 'docker-basics-test-volume'
 cleanup_cancel 'docker-basics-copy-volume'
 cleanup_cancel 'docker-basics-nocopy-volume'
-remove_pulled_image almalinux:10-minimal
 echo '...cleanup completed.'

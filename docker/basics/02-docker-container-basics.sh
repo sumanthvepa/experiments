@@ -43,10 +43,10 @@ die_if_docker_container_exists wait-demo hello-world-instance nginx-test \
 
 # The containers in this lesson run these images from Docker Hub. Keep
 # any that you already have; remove the ones the lesson pulls again at
-# the end.
+# the end. almalinux:10-minimal is the exception: it is always kept.
 pull_image_if_absent hello-world
 pull_image_if_absent nginx
-pull_image_if_absent almalinux:10-minimal
+pull_image_if_absent_and_keep almalinux:10-minimal
 
 # To run a container image specify the name of the image. For example
 # you can run the docker hello world container image as follows:
@@ -604,7 +604,6 @@ docker container stop 'nginx-test'
 docker container rm 'nginx-test'
 
 # Remove the images that this lesson pulled. Images that you already
-# had are kept.
-remove_pulled_image almalinux:10-minimal
+# had are kept, and so is almalinux:10-minimal.
 remove_pulled_image nginx
 remove_pulled_image hello-world
