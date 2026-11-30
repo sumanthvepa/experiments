@@ -148,4 +148,5 @@ echo 'Lesson complete; the image is removed.'
 # References:
 # https://wiki.almalinux.org/release-notes/10.0
 # https://docs.python.org/3.14/using/cmdline.html
-# https://docs.python.org/3.14/tutorial/interpreter.html# https://docs.docker.com/reference/dockerfile/
+# https://docs.python.org/3.14/tutorial/interpreter.html
+# https://docs.docker.com/reference/dockerfile/
