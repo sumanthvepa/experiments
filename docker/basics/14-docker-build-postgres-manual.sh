@@ -168,12 +168,8 @@ read -r -p 'Press ENTER to continue...'
 # Stop the exec-started server explicitly before stopping PID1 (bash).
 docker container exec "$CONTAINER_ID" gosu postgres pg_ctl -D /var/lib/pgsql/16/data -m fast -w -t 30 stop
 docker container stop "$CONTAINER_ID"
-docker container rm "$CONTAINER_ID"
-cleanup_cancel postgres-container
-remove_owned_image postgres-manual
-cleanup_cancel postgres-image
-echo 'Lesson complete; owned container, images and temporary context removed on exit.'
-# EXIT also removes the context. The base image and build cache remain.
-# SIGKILL cannot run traps. Inspect leftovers (docker container inspect
-# postgres-manual-test; docker image ls postgres-manual) before removing
-# only resources you can identify as this run's. Never prune other work.
+
+# Clean up: remove the container, the image and the temporary build
+# context. The base image and the build cache stay.
+cleanup_now
+echo 'Lesson complete; owned container, images and temporary context removed.'

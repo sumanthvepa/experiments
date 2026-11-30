@@ -232,25 +232,15 @@ echo 'Verified gosu: root initialized data, then non-root PID 1 wrote it success
 echo 'These container process demonstrations do not test or configure a rootless daemon.'
 read -r -p 'Press ENTER to continue...'
 
-# 3. Visible cleanup. Fallbacks remain registered until each removal succeeds.
+# 3. Clean up
+# Stop both containers, then remove what the lesson created, newest
+# first: the containers, the images, then the private build context.
+# The base image, almalinux:10-minimal, is kept.
 for IMAGE in "$GOSU_IMAGE" "$USER_IMAGE"; do
   docker container stop --timeout 2 "${CONTAINER_IDS[$IMAGE]}"
-  remove_owned_container "$IMAGE"
-  cleanup_cancel "$IMAGE-container"
 done
-for IMAGE in "$GOSU_IMAGE" "$USER_IMAGE"; do
-  remove_owned_image "$IMAGE:latest"
-  cleanup_cancel "$IMAGE-image"
-done
-rm --recursive --force -- "$SCRATCH"
-cleanup_cancel identity-files
+cleanup_now
 echo 'Identity lesson complete; owned resources removed.'
-# SIGKILL cannot run traps. Inspect leftovers before removing confirmed
-# owned IDs/tags: docker container inspect identity-user identity-gosu
-# docker image inspect identity-user identity-gosu
-# Check the identity-run label, then docker container rm --force ID and
-# docker image rm TAG. Keep the base image, almalinux:10-minimal. Inspect
-# the printed private context before removing it. Never prune other work.
 
 # A rootless Docker daemon
 

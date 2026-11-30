@@ -111,7 +111,7 @@ switch -- [scenario] {
       cleanup_on_host docker image rm $name
       set before [host_command docker image inspect $name]
       start_terminal "$name-image-conflict" bash -- $env(TUTORIAL_TEST_TUTORIAL)
-      wait_for -in "$name-image-conflict" "Image name $name already exists."
+      wait_for -in "$name-image-conflict" "Image names already in use: $name:latest."
       finish_terminal "$name-image-conflict" 1
       if {[host_command docker image inspect $name] ne $before} { fail "Conflicting image $name changed." }
       host_command docker image rm $name
@@ -121,7 +121,7 @@ switch -- [scenario] {
       cleanup_on_host docker container rm --force $id
       set before [host_command docker container inspect $id]
       start_terminal "$name-container-conflict" bash -- $env(TUTORIAL_TEST_TUTORIAL)
-      wait_for -in "$name-container-conflict" "Container name $name already exists."
+      wait_for -in "$name-container-conflict" "Container names already in use: $name."
       finish_terminal "$name-container-conflict" 1
       if {[host_command docker container inspect $id] ne $before} { fail "Conflicting container $name changed." }
       host_command docker container rm $id
@@ -132,11 +132,11 @@ switch -- [scenario] {
   }
   interrupt - normal {
     start_tutorial
-    answer_pause -time 1200 {Press ENTER to compare USER and root-owned directory permissions...}
+    answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {identity-user configured USER: 10001:10001}
     wait_for {identity-user PID 1 identity:}
     wait_for {Verified USER: non-root PID 1 writes prepared data and cannot initialize root-owned data.}
-    wait_for {Press ENTER to initialize as root and execute the application with gosu...}
+    wait_for {Press ENTER to continue...}
     verify_live identity-user direct
     type_line {}
     wait_for {identity-gosu configured USER: 0:0}
@@ -144,7 +144,7 @@ switch -- [scenario] {
     wait_for {gosu default docker exec UID: 0; the existing PID 1 UID is 10001.}
     wait_for {Verified gosu: root initialized data, then non-root PID 1 wrote it successfully.}
     wait_for {These container process demonstrations do not test or configure a rootless daemon.}
-    wait_for {Press ENTER to remove the identity examples...}
+    wait_for {Press ENTER to continue...}
     verify_live identity-user direct
     verify_live identity-gosu gosu
     if {[scenario] eq "interrupt"} {

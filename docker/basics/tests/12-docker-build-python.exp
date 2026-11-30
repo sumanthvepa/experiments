@@ -130,7 +130,8 @@ switch -- [scenario] {
     wait_for {>>> }
     type_line {quit()}
     answer_pause {Press ENTER to continue...}
-    wait_for {Lesson complete; owned containers and images removed.}
+    wait_for {Cleaning up: docker image rm python-test:latest}
+    wait_for {Lesson complete; the image is removed.}
     finish_tutorial 0
   }
 }

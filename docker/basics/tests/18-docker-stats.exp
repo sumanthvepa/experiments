@@ -49,7 +49,7 @@ if {[host_command_succeeds docker image inspect almalinux:10-minimal]} {
 # Return only after the stats command has printed an owned data row,
 # rather than synchronizing on its prompt or table header alone.
 proc exercise_stream {} {
-  answer_pause -time 900 {Press ENTER to start the Flask container...}
+  answer_pause -time 900 {Press ENTER to continue...}
   wait_for {Verified Flask HTTP JSON: {"flask_test":"works"}}
   set id [lindex [wait_for_regexp {Owned stats container: ([0-9a-f]{64})}] 1]
   set actual [host_command docker container inspect --format {{{.Id}}} stats-test]
@@ -78,9 +78,9 @@ import gunicorn
   if {[string match {*Control server error:*} $server_log]} {
     fail {Gunicorn control socket error}
   }
-  answer_pause {Press ENTER to sample the owned container...}
+  answer_pause {Press ENTER to continue...}
   wait_for {Verified one metrics row with owned identity, memory and running tasks.}
-  answer_pause {Press ENTER to stream the owned container; Ctrl-C once after a data row...}
+  answer_pause {Press ENTER to continue, then press Ctrl-C once after a data row...}
   wait_for {MEM USAGE / LIMIT}
   # Full ID plus name and numeric CPU percentage proves a live data row.
   wait_for_regexp [format {%s +stats-test +[0-9]+\.[0-9]+%%} $id]
@@ -117,7 +117,7 @@ switch -- [scenario] {
     cleanup_on_host docker image rm flask-test
     set tag_before [host_command docker image inspect flask-test]
     start_terminal image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in image-conflict {Image name flask-test already exists.}
+    wait_for -in image-conflict {Image names already in use: flask-test.}
     finish_terminal image-conflict 1
     if {[host_command docker image inspect flask-test] ne $tag_before} {
       fail {conflicting image metadata changed}
@@ -128,7 +128,7 @@ switch -- [scenario] {
     cleanup_on_host docker container rm --force $id
     set container_before [host_command docker container inspect $id]
     start_tutorial
-    wait_for {Container name stats-test already exists.}
+    wait_for {Container names already in use: stats-test.}
     finish_tutorial 1
     if {[host_command docker container inspect $id] ne $container_before} {
       fail {conflicting container full metadata or state changed}
@@ -146,7 +146,7 @@ switch -- [scenario] {
     # Check the restored INT trap after ending a real stats stream.
     start_tutorial
     exercise_stream
-    wait_for {Press ENTER to stop the service and clean up...}
+    wait_for {Press ENTER to continue...}
     press_ctrl_c
     finish_tutorial 130
   }
@@ -155,7 +155,7 @@ switch -- [scenario] {
     # continue scenario is required by the harness contract.
     start_tutorial
     exercise_stream
-    answer_pause {Press ENTER to stop the service and clean up...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Lesson complete; owned container and image removed.}
     finish_tutorial 0
   }

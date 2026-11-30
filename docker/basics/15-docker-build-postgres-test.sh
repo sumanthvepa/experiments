@@ -97,18 +97,14 @@ echo "Verified automated PostgreSQL TCP query: $RESULT"
 # this lesson uses disposable container storage, not a persistent volume.
 read -r -p 'Press ENTER to continue...'
 
-# 4. Visible normal cleanup; EXIT also covers errors and Ctrl-C
+# 4. Clean up
 # exec makes postgres PID1, so Docker's STOPSIGNAL SIGINT reaches it.
 # wait prints the real shutdown status; require zero before removing it.
 docker container stop "$CONTAINER_ID"
 STATUS=$(docker container wait "$CONTAINER_ID")
 [[ $STATUS == 0 ]] || die "PostgreSQL shutdown failed: $STATUS."
-docker container rm "$CONTAINER_ID"
-cleanup_cancel postgres-test-container
-POSTGRES_TEST_CONTAINER_ID=
-clean_up_existing_image
-echo 'Lesson complete; owned containers, images and temporary context removed on exit.'
-# EXIT removes the temporary context. The base image, almalinux:10-minimal,
-# is always kept. Build cache may remain. SIGKILL cannot run
-# traps; inspect postgres-test-test and postgres-test before removing only
-# identified leftovers by ID/tag. Never prune unrelated resources.
+
+# Remove the container, the image and the temporary build context. The
+# base image, almalinux:10-minimal, and the build cache stay.
+cleanup_now
+echo 'Lesson complete; owned containers, images and temporary context removed.'

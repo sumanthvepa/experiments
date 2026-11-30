@@ -72,7 +72,7 @@ proc begin_lesson {terminal} {
   set project [lindex $match 1]
   set match [wait_for_regexp -in $terminal {Compose file: (/tmp/docker-basics-compose24\.[A-Za-z0-9]+/compose.yaml)}]
   set file [lindex $match 1]
-  wait_for -in $terminal {Press ENTER to build and start this Compose project...}
+  wait_for -in $terminal {Press ENTER to continue...}
   verify_config $project $file
   return [list $project $file]
 }
@@ -158,7 +158,7 @@ switch -- [scenario] {
         container {
           set target [host_command docker container create --name "${project}-web-1" $fixture /sentinel]
           cleanup_on_host docker container rm --force $target
-          set message {Generated service container name already exists}
+          set message "Container names already in use: ${project}-web-1."
         }
         volume {
           set target [host_command docker volume create --label "com.docker.compose.project=$project" "${project}_sentinel"]
@@ -193,7 +193,7 @@ switch -- [scenario] {
     wait_for {exec environment: From the interpolation file}
     wait_for {run environment: From the interpolation file; separate writable layer}
     wait_for {Verified exec retained its marker; run --rm used a separate container and removed it.}
-    wait_for {Press ENTER to compare stop, start and down...}
+    wait_for {Press ENTER to continue...}
     verify_live $project $file
     if {[scenario] eq "interrupt"} {
       press_ctrl_c
@@ -202,7 +202,7 @@ switch -- [scenario] {
       type_line {}
       wait_for {Observed stop: same container retained (stopped); same default network retained.}
       wait_for {Observed start: same container and marker retained; HTTP service ready again.}
-      wait_for {Press ENTER to remove this Compose project...}
+      wait_for {Press ENTER to continue...}
       verify_live $project $file
       type_line {}
       wait_for {Observed down: service/run containers and default network removed; built image retained.}

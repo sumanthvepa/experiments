@@ -32,7 +32,8 @@ set -euo pipefail
 # fails.
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# die, cleanup_add and cleanup_cancel come from bash-utilities.sh.
+# die, cleanup_add, cleanup_cancel and cleanup_now come from
+# bash-utilities.sh.
 source ./bash-utilities.sh
 die_if_not_docker_available
 
@@ -524,7 +525,8 @@ cleanup_cancel env-container
 # also encrypts secrets during transport and storage.
 
 
-# Finally we delete the docker image, and forget the saved cleanup
-# command. The base image, almalinux:10-minimal, is kept.
-docker image rm 'docker-basics-curl'
-cleanup_cancel curl-image
+# Clean up
+# Remove the image this lesson built. The base image,
+# almalinux:10-minimal, is kept.
+cleanup_now
+echo 'Lesson complete; the image is removed.'

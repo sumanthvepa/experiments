@@ -177,8 +177,7 @@ restore_bind_test() {
 
 # Save the cleanup before the first container starts, so that
 # ./bind-test is put back even if the script stops part way. The end
-# of the script cleans up itself, and then cleanup_cancel forgets the
-# saved command.
+# of the script runs the saved command with cleanup_now.
 cleanup_add bind-test restore_bind_test
 
 # die_container_failed, from bash-utilities.sh, stops the script
@@ -576,9 +575,8 @@ docker container run --rm \
 
 # Clean up
 
-# Put ./bind-test back as it was, and forget the saved cleanup
-# command.
-echo 'Cleaning up...'
-restore_bind_test
-cleanup_cancel bind-test
-echo '...cleanup completed.'
+# Put ./bind-test back as it was: remove the files that the examples
+# created, and write the original line back into created-on-host.txt.
+# The base image, almalinux:10-minimal, is kept.
+cleanup_now
+echo 'Lesson complete; ./bind-test is back as it was.'

@@ -282,30 +282,14 @@ docker container inspect "$ID" | jq -e --arg network "$NETWORK" --arg id "$NETWO
 echo 'Verified live endpoint membership in both network and container inspection.'
 read -r -p 'Press ENTER to continue...'
 
-# 6. Visible cleanup removes only this run's containers, network and image tags
-# Remove containers before their network and image. Keep fallbacks until
-# each removal succeeds. The base image, almalinux:10-minimal, is kept.
-docker container rm "$AMBIGUOUS_ID"
-cleanup_cancel inspect-ambiguous
+# 6. Clean up
+# Stop the nginx container, then remove what the lesson created, newest
+# first: the containers, the network, then the image. A network cannot be
+# removed while a container is still attached to it. The base image,
+# almalinux:10-minimal, is kept.
 docker container stop "$ID"
-docker container rm "$ID"
-cleanup_cancel inspect-container
-docker network inspect "$NETWORK_ID" | jq -e '.[0].Containers | length == 0' >/dev/null
-remove_owned_network
-cleanup_cancel inspect-network
-echo 'Verified endpoints removed before owned network removal.'
-remove_owned_image "$IMAGE:latest"
-cleanup_cancel inspect-image
+cleanup_now
 echo 'Lesson complete; owned inspection resources removed.'
-# SIGKILL cannot run traps; a killed Docker client can leave a container.
-# Inspect suspected leftovers first:
-# docker container inspect nginx-test-container docker-basics-nginx
-# docker image inspect docker-basics-nginx
-# docker network inspect docker-basics-inspect-network
-# Then remove only confirmed lesson-owned containers/networks by ID and image tags:
-# docker container rm --force ID
-# docker image rm docker-basics-nginx:latest
-# docker network rm NETWORK_ID  # only after its confirmed owned endpoints are removed
 # References:
 # https://docs.docker.com/reference/cli/docker/inspect/
 # https://docs.docker.com/engine/containers/run/

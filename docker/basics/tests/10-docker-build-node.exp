@@ -109,7 +109,7 @@ switch -- [scenario] {
     answer_pause -time 900 {Press ENTER to continue...}
     wait_for_regexp {Verified Node.js version: v26\.[0-9]+\.[0-9]+ \(configured major 26\)\.}
     answer_pause {Press ENTER to continue...}
-    wait_for {Removing node-test:latest...}
+    wait_for {Cleaning up: docker image rm node-test:latest}
     wait_for {Lesson complete; owned container and images removed.}
     finish_tutorial 0
   }

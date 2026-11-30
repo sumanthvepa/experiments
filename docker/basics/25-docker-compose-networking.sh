@@ -448,32 +448,13 @@ echo 'Verified topology by IDs: app joins both networks; only frontend publishes
 # failure can break app connections; applications need bounded timeouts,
 # retry/reconnection policy and useful errors. depends_on does not repair it.
 read -r -p 'Press ENTER to continue...'
-cleanup_project
-cleanup_cancel compose-project
-REMAINING=$(docker container ls --all --quiet --filter "label=com.docker.compose.project=$PROJECT")
-[[ -z $REMAINING ]] || die 'Project containers survived cleanup.'
-REMAINING=$(docker network ls --quiet --filter "label=com.docker.compose.project=$PROJECT")
-[[ -z $REMAINING ]] || die 'Project networks survived cleanup.'
-remove_image
-cleanup_cancel compose-image
-rm --recursive --force -- "$SCRATCH"
-cleanup_cancel compose-files
+
+# Clean up
+# Remove what the lesson created, newest first: the project's containers
+# and networks, with docker compose down, then the built image and the
+# temporary files. Build cache may remain.
+cleanup_now
 echo 'Compose networking complete; owned containers, networks, image and temporary files removed.'
-# SIGKILL cannot run traps. Inspect the printed project/file plus run labels,
-# immutable IDs and endpoints before recovering leftovers. Never prune, use
-# --remove-orphans/--rmi/--volumes blindly, or disconnect a foreign endpoint.
-# Inspect before removing anything (substitute the printed PROJECT/FILE):
-# docker container ls --all --filter label=com.docker.compose.project=PROJECT
-# docker network ls --filter label=com.docker.compose.project=PROJECT
-# docker container inspect CONTAINER_ID
-# docker network inspect NETWORK_ID
-# docker image inspect PROJECT-http:lesson
-# After checking run labels, recorded IDs and the absence of foreign endpoints:
-# docker compose --project-name PROJECT --file FILE --env-file /dev/null down
-# docker image rm OWNED_IMAGE_ID
-# If the temporary FILE is gone, remove only verified owned container IDs
-# before verified network IDs; do not reconstruct cleanup from names alone.
-# Build cache can remain; source fixtures and pre-existing images stay intact.
 # Official references, checked with Compose 5.7.0:
 # https://docs.docker.com/compose/how-tos/networking/
 # https://docs.docker.com/compose/how-tos/startup-order/

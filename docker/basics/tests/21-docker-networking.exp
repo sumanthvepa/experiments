@@ -155,7 +155,6 @@ proc check_live_application {failure_checks} {
     fi
   } bash $failure_checks
 }
-set native_arch [host_command docker version --format {{{.Server.Arch}}}]
 switch -- [scenario] {
   conflict {
     set fixture "docker-basics-networking-fixture-[pid]"
@@ -179,7 +178,7 @@ switch -- [scenario] {
     cleanup_on_host docker image rm postgres-test
     set before [host_command docker image inspect postgres-test]
     start_terminal image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in image-conflict {Image name postgres-test already exists.}
+    wait_for -in image-conflict {Image names already in use: postgres-test.}
     finish_terminal image-conflict 1
     if {[host_command docker image inspect postgres-test] ne $before} { fail {Conflicting image changed.} }
     host_command docker image rm postgres-test
@@ -188,7 +187,7 @@ switch -- [scenario] {
     cleanup_on_host docker image rm sample-network-app
     set before [host_command docker image inspect sample-network-app]
     start_terminal app-image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in app-image-conflict {Image name sample-network-app already exists.}
+    wait_for -in app-image-conflict {Image names already in use: sample-network-app.}
     finish_terminal app-image-conflict 1
     if {[host_command docker image inspect sample-network-app] ne $before} { fail {Application image conflict changed.} }
     host_command docker image rm sample-network-app
@@ -199,7 +198,7 @@ switch -- [scenario] {
     cleanup_on_host docker container rm --force $id
     set before [host_command docker container inspect $id]
     start_terminal container-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in container-conflict {Container name sample-db already exists.}
+    wait_for -in container-conflict {Container names already in use: sample-db.}
     finish_terminal container-conflict 1
     if {[host_command docker container inspect $id] ne $before} { fail {Conflicting container changed.} }
     host_command docker container rm $id
@@ -209,7 +208,7 @@ switch -- [scenario] {
       cleanup_on_host docker container rm --force $id
       set before [host_command docker container inspect $id]
       start_terminal $name-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-      wait_for -in $name-conflict "Container name $name already exists."
+      wait_for -in $name-conflict "Container names already in use: $name."
       finish_terminal $name-conflict 1
       if {[host_command docker container inspect $id] ne $before} { fail "Conflicting $name changed." }
       host_command docker container rm $id
@@ -245,32 +244,31 @@ switch -- [scenario] {
   }
   interrupt {
     start_tutorial
-    answer_pause -time 1200 {Press ENTER to create the sample bridge and start its database...}
+    answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {Verified database membership in the sample bridge.}
-    answer_pause {Press ENTER to replace the database example with the application...}
+    answer_pause {Press ENTER to continue...}
     wait_for -time 1200 {Verified application request: frontend -> backend -> database-ready}
     wait_for {Verified service discovery: frontend -> backend and backend -> database.}
     wait_for {Verified isolation: frontend cannot resolve/reach DB; only frontend publishes HTTP.}
-    wait_for {Press ENTER to stop the application and remove its networks...}
+    wait_for {Press ENTER to continue...}
     check_live_application 0
     press_ctrl_c
     finish_tutorial 130
   }
   normal {
     start_tutorial
-    wait_for -time 1200 "Verified native base architecture: $native_arch"
-    answer_pause -time 1200 {Press ENTER to create the sample bridge and start its database...}
+    answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {Created ordinary user-defined bridge (Internal=false):}
     wait_for {PostgreSQL TCP readiness verified.}
     wait_for {Verified sample database query: sample-db-ready}
     wait_for {Verified database membership in the sample bridge.}
-    wait_for {Press ENTER to replace the database example with the application...}
+    wait_for {Press ENTER to continue...}
     check_live_database
     type_line {}
     wait_for -time 1200 {Verified application request: frontend -> backend -> database-ready}
     wait_for {Verified service discovery: frontend -> backend and backend -> database.}
     wait_for {Verified isolation: frontend cannot resolve/reach DB; only frontend publishes HTTP.}
-    wait_for {Press ENTER to stop the application and remove its networks...}
+    wait_for {Press ENTER to continue...}
     check_live_application 1
     type_line {}
     wait_for {Networking tutorial complete; owned resources removed.}

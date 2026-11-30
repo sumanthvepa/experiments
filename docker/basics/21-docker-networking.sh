@@ -295,24 +295,14 @@ docker container inspect "$FRONTEND_ID" | jq -e '
 echo 'Verified isolation: frontend cannot resolve/reach DB; only frontend publishes HTTP.'
 read -r -p 'Press ENTER to continue...'
 
-# 4. Remove endpoints before networks, then the images they used
-remove_app_container sample-frontend "$FRONTEND_ID"
-cleanup_cancel sample-frontend
-remove_app_container sample-backend "$BACKEND_ID"
-cleanup_cancel sample-backend
+# 4. Clean up
+# Shut the application database down gracefully and check its exit
+# status. Then remove what the lesson created, newest first: the
+# containers, the two networks, the images, then the temporary build
+# context. A network cannot be removed while a container is still
+# attached to it. The base image, almalinux:10-minimal, is kept.
 docker container stop "$APP_DB_ID"
 STATUS=$(docker container wait "$APP_DB_ID")
 [[ $STATUS == 0 ]] || die "Application PostgreSQL shutdown failed: $STATUS."
-remove_app_container sample-app-db "$APP_DB_ID"
-cleanup_cancel sample-app-db
-remove_data_network
-cleanup_cancel networking-data-network
-remove_owned_network
-cleanup_cancel networking-network
-remove_app_image
-cleanup_cancel networking-app-image
-clean_up_existing_image
+cleanup_now
 echo 'Networking tutorial complete; owned resources removed.'
-# EXIT removes the owned temporary build context; the base image is kept.
-# Ctrl-C/TERM return 130/143 with cleanup. SIGKILL cannot run traps:
-# inspect identified leftovers manually; never prune unrelated resources.

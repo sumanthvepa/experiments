@@ -414,19 +414,12 @@ REMAINING=$(docker network ls --quiet --filter "label=com.docker.compose.project
 RETAINED_ID=$(docker image inspect --format '{{.Id}}' "$IMAGE")
 [[ $RETAINED_ID == "$IMAGE_ID" ]] || die 'down changed the built image.'
 echo 'Observed down: service/run containers and default network removed; built image retained.'
-remove_image
-cleanup_cancel compose-image
-rm --recursive --force -- "$SCRATCH"
-cleanup_cancel compose-files
+
+# Clean up
+# Remove the rest of what the lesson created, newest first: the built
+# image, then the temporary files. Build cache may remain.
+cleanup_now
 echo 'Compose lesson complete; owned project, image and temporary files removed.'
-# SIGKILL cannot run traps. Use the printed project/file and inspect labels,
-# IDs and network membership before recovering confirmed owned leftovers:
-# docker container ls --all --filter label=com.docker.compose.project=PROJECT
-# docker network ls --filter label=com.docker.compose.project=PROJECT
-# docker image inspect PROJECT-web:lesson
-# docker compose --project-name PROJECT --file FILE --project-directory SCRATCH --env-file ENV_FILE down
-# Never blindly remove orphans or reader volumes. Retain changed resources
-# for inspection. Build cache may remain; do not prune unrelated resources.
 # References (current plugin syntax; checked against Compose 5.7.0):
 # https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
 # https://docs.docker.com/reference/compose-file/interpolation/

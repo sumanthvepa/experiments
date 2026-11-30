@@ -70,17 +70,12 @@ printf '%s\n' "$RESPONSE"
 jq --exit-status '. == {"flask_test":"works"}' <<< "$RESPONSE" >/dev/null
 echo 'The API returned the expected JSON object.'
 
-# 3. Remove this run's resources
+# 3. Clean up
 # stop sends SIGTERM; entrypoint exec lets Gunicorn receive it directly.
 # wait prints the exit status, then rm removes the stopped container.
-# The image tag follows the container. The base image is kept. Build
-# cache may remain; pre-existing images remain.
+# Then remove the image. The base image is kept. Build cache may
+# remain; pre-existing images remain.
 read -r -p 'Press ENTER to continue...'
 stop_and_remove_flask_test_container
-remove_flask_owned_image flask-test
-cleanup_cancel flask-image
+cleanup_now
 echo 'Lesson complete; owned containers and images removed.'
-# SIGKILL cannot run traps. Inspect leftovers before removing anything:
-# docker container inspect flask-test; docker image ls flask-test
-# After verifying ownership: docker container rm --force <id>, then
-# docker image rm flask-test. Never prune unrelated resources to recover.

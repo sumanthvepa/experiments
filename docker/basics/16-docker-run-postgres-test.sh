@@ -127,14 +127,13 @@ printf "PGPASSWORD='postgres-demo-only' psql --host=127.0.0.1 --port=%s --userna
 # A shell export affects only its container, not an already running server.
 read -r -p 'Press ENTER to continue...'
 
-# 4. Graceful shutdown and owned cleanup, also covered by EXIT/INT/TERM
+# 4. Graceful shutdown, then clean up
 # postgres is PID1 and the image's STOPSIGNAL SIGINT shuts it down cleanly.
 docker container stop "$POSTGRES_CONTAINER_ID"
 STATUS=$(docker container wait "$POSTGRES_CONTAINER_ID")
 [[ $STATUS == 0 ]] || die "PostgreSQL shutdown failed: $STATUS."
-clean_up_existing_container
-clean_up_existing_image
-echo 'Lesson complete; owned PostgreSQL resources removed on exit.'
-# EXIT removes only this run's temporary context; the base image is kept.
-# Build cache may remain. Ctrl-C returns 130. SIGKILL cannot run traps:
-# inspect identified leftovers before removing by ID/tag; never prune.
+
+# Remove the container, the image and the temporary build context. The
+# base image and the build cache stay.
+cleanup_now
+echo 'Lesson complete; owned PostgreSQL resources removed.'

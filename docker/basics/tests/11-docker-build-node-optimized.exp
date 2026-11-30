@@ -110,7 +110,7 @@ switch -- [scenario] {
     wait_for_regexp -time 900 \
       {Verified Node\.js v26\.13\.1, npm [0-9]+\.[0-9]+\.[0-9]+ and npx [0-9]+\.[0-9]+\.[0-9]+\.}
     answer_pause {Press ENTER to continue...}
-    wait_for {Removing demonstration image: node-test2}
+    wait_for {Cleaning up: docker image rm node-test2}
     wait_for {Lesson complete; owned containers and images removed.}
     finish_tutorial 0
   }

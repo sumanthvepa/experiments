@@ -145,22 +145,13 @@ wait_for_flask_test_http "$ID" 5000
 echo 'Verified stats stream ended; owned Flask service still running and serving HTTP.'
 read -r -p 'Press ENTER to continue...'
 
-# 4. Visible cleanup
+# 4. Clean up
 # Stats has no retained history for a stopped container. Some versions
 # display zero/unavailable placeholders with --all; do not interpret them
 # as a final sample or as proof of application health. Inspect state when
 # a service stops; a missing row and an idle running service differ.
-echo 'Stopping and removing the owned Flask container...'
+# Stop and remove the container, then remove the image. Build cache may
+# remain.
 stop_and_remove_flask_test_container "$ID"
-echo 'Removing the image built by this run...'
-remove_flask_owned_image flask-test
-cleanup_cancel flask-image
+cleanup_now
 echo 'Lesson complete; owned container and image removed.'
-# EXIT also cleans up failures/signals. SIGKILL/power loss cannot run it;
-# inspect possible leftovers before removing resources you still need:
-#   docker container inspect stats-test
-#   docker container logs stats-test
-#   docker container rm --force stats-test
-#   docker image inspect flask-test
-# Remove only tags you know the interrupted run added. Build cache may
-# remain; no daemon-wide prune is needed.

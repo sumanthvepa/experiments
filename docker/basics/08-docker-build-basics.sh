@@ -808,16 +808,7 @@ else
   stop_nginx_container
 fi
 
-# Close port 9000 on the firewall of the host, only if it was not
-# accessible before the script was run, and forget the saved cleanup
-# command.
-if [[ $PORT_IS_ALREADY_ACCESSIBLE == 'no' ]]; then
-  close_tcp_port 9000
-  cleanup_cancel firewall-port
-fi
-
-# Finally we remove the custom image, and forget the saved cleanup
-# command. The base image, almalinux:10-minimal, and the build cache
-# are kept.
-docker image rm 'docker-basics-nginx:latest'
-cleanup_cancel nginx-image
+# Clean up: close port 9000 on the firewall of the host, if the lesson
+# opened it, then remove the custom image. The base image,
+# almalinux:10-minimal, and the build cache are kept.
+cleanup_now

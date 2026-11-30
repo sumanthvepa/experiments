@@ -203,24 +203,14 @@ echo 'Verified imported filesystem marker bytes; startup defaults were not trans
 # content/storage; this comparison is not a size benchmark.
 read -r -p 'Press ENTER to continue...'
 
-# 6. Normal cleanup is visible; EXIT/INT/TERM cover earlier failures too.
-docker container rm "$IMPORT_ID"
-cleanup_cancel filesystem-check
-docker image rm "$IMPORTED_ID"
-cleanup_cancel filesystem-image
-docker container rm "$EXPORT_ID"
-cleanup_cancel filesystem-source
+# 6. Clean up
+# Shut PostgreSQL down gracefully and check its exit status. Then remove
+# what the lesson created, newest first: the filesystem containers and
+# image, the PostgreSQL container and image, the archive directory and
+# the build context. The base image, almalinux:10-minimal, is kept, and
+# build cache may remain.
 docker container stop "$CONTAINER_ID"
 STATUS=$(docker container wait "$CONTAINER_ID")
 [[ $STATUS == 0 ]] || die "Restored PostgreSQL shutdown failed: $STATUS."
-clean_up_existing_container "$CONTAINER_ID"
-clean_up_existing_image "$IMAGE_NAME"
-rm -rf -- "$ARCHIVE_DIRECTORY"
-cleanup_cancel save-load-archive
+cleanup_now
 echo 'Lesson complete; restored container, image tag and temporary archive removed.'
-# EXIT also removes the temporary build context. The base image,
-# almalinux:10-minimal, is always kept. Build cache may remain. SIGKILL cannot
-# run traps: inspect postgres-save-load-test, postgres-filesystem-{export,import}-test,
-# postgres-filesystem:linux-<arch>, the printed archive directory
-# and postgres-test:linux-<arch> before removing only identified leftovers.
-# Do not run concurrent writers against the same lesson tag/container.

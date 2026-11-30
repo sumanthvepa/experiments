@@ -138,18 +138,13 @@ docker container run --rm --name docker-basics-python --interactive --tty \
 cleanup_cancel python-container
 read -r -p 'Press ENTER to continue...'
 
-# 4. Remove the image this lesson built
-# Build cache may remain; the base image, almalinux:10-minimal, stays.
-echo 'Removing python-test:latest...'
-docker image rm python-test:latest
-cleanup_cancel python-image
-echo 'Lesson complete; owned containers and images removed.'
+# 4. Clean up
+# Remove the image this lesson built. --rm has already removed the
+# REPL's container. Build cache may remain; the base image,
+# almalinux:10-minimal, stays.
+cleanup_now
+echo 'Lesson complete; the image is removed.'
 
-# SIGKILL cannot run cleanup. A killed client may leave a container alive.
-# Inspect first: docker container inspect docker-basics-python
-#               docker image ls python-test
-# Remove only confirmed leftovers: docker container rm --force ID
-#                                 docker image rm python-test:TAG
 # References:
 # https://wiki.almalinux.org/release-notes/10.0
 # https://docs.python.org/3.14/using/cmdline.html

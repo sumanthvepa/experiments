@@ -77,8 +77,7 @@ fi
 # part way through. The command uses the id of the container, so it
 # can only remove the container that this run created. --force stops
 # the container first if it is still running. The end of the script
-# removes the container itself, to show how, and then cleanup_cancel
-# forgets the saved command.
+# runs the command with cleanup_now.
 cleanup_add nginx-container docker container rm --force \
   "$NGINX_CONTAINER_ID"
 
@@ -192,19 +191,16 @@ docker container stats --no-stream 'docker-basics-nginx'
 # trap makes sure that the script is not stopped with it. The trap
 # runs the true command, which does nothing. Afterwards, restore the
 # cleanup helper's trap, which exits with status 130 on Ctrl-C.
-# stats may return 0 or 130 after Ctrl-C. Accept either, but stop on
-# other errors even though this command is exempt from set -e.
+# After Ctrl-C, stats may exit with 0, 130 or even 1: the client
+# sometimes reports its own closed connection to the daemon as an
+# error. So || true accepts any exit status. If something really went
+# wrong, docker container kill below stops the script, because it
+# needs the daemon and the container.
 echo 'docker container stats will run until you press Ctrl-C.'
 read -r -p 'Press ENTER to continue...'
 trap 'true' SIGINT
-STATS_STATUS=0
-docker container stats 'docker-basics-nginx' || STATS_STATUS=$?
+docker container stats 'docker-basics-nginx' || true
 trap 'exit 130' INT
-if [[ $STATS_STATUS -ne 0 && $STATS_STATUS -ne 130 ]]; then
-  echo 'ERROR: docker container stats failed with status' \
-    "$STATS_STATUS." >&2
-  exit "$STATS_STATUS"
-fi
 
 # docker container kill sends SIGKILL if --signal is not given.
 # SIGKILL cannot be handled or ignored, so nginx stops at once,
@@ -227,11 +223,9 @@ docker container wait 'docker-basics-nginx'
 # Exited (137).
 docker container ps --all --filter name='docker-basics-nginx'
 
-# The container has already stopped, so it can be removed without
-# stopping it first. docker container rm prints the name of the
-# container that it removed.
-echo 'Cleaning up...'
-docker container rm 'docker-basics-nginx'
-cleanup_cancel nginx-container
-remove_pulled_image nginx
-echo '...cleanup completed.'
+# Clean up
+# Remove what the lesson created, newest first: the container, then
+# the nginx image if this run pulled it. An nginx image that was
+# already here is kept.
+cleanup_now
+echo 'Lesson complete; the container is removed.'

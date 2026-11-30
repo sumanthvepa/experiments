@@ -255,23 +255,11 @@ echo 'Verified logout removed local auth; registry content is unchanged.'
 # https://distribution.github.io/distribution/about/deploying/#native-basic-auth
 # https://distribution.github.io/distribution/spec/api/
 
-# 6. Visible cleanup, in reverse dependency order. No global prune.
+# 6. Clean up
+# Remove what the lesson created, newest first: the image tags, the
+# registry container and its volume, registry:3 if this run pulled it,
+# then the temporary directory. No global prune.
 read -r -p 'Press ENTER to continue...'
-docker image rm "$PUSH_IMAGE"
-cleanup_cancel push-tag
-docker image rm "$PAYLOAD_ID"
-cleanup_cancel payload
-docker container rm --force --volumes "$ID"
-cleanup_cancel registry
-remove_pulled_image "$REGISTRY_IMAGE"
 unset DEMO_PASSWORD ENCODED
-rm --recursive --force -- "$WORK"
-cleanup_cancel files
+cleanup_now
 echo 'Lesson complete; owned registry, data, images and private files removed.'
-# SIGKILL/power loss cannot run traps. Inspect before removing leftovers:
-# docker container inspect docker-basics-login-registry
-# docker image inspect docker-basics-login-payload:demo
-# docker image inspect 127.0.0.1:5500/demo/payload:demo
-# docker container rm --force --volumes CONTAINER_ID  # only your owned ID
-# Remove only the owned demo tags and printed temporary directory after
-# inspection. Preserve any registry:3 image that existed before the run.

@@ -157,7 +157,7 @@ proc check_private {work} {
 }
 proc begin_registry {name} {
   set work [get_work $name]
-  answer_pause -in $name -time 900 {Press ENTER to create the authenticated loopback registry...}
+  answer_pause -in $name -time 900 {Press ENTER to continue...}
   set id [lindex [wait_for_regexp -in $name {Owned registry container: ([0-9a-f]{64})}] 1]
   set volumes [host_command docker container inspect --format \
     {{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{"\n"}}{{end}}{{end}}} $id]
@@ -201,14 +201,14 @@ proc release_registry {} {
 }
 proc login_steps {name} {
   wait_for -in $name {Verified anonymous HTTP 401 and authenticated HTTP 200.}
-  answer_pause -in $name {Press ENTER to push before login (expect authentication denial)...}
+  answer_pause -in $name {Press ENTER to continue...}
   wait_for -in $name {Verified push denied before-login}
   wait_for -in $name {Verified repository absent before login (HTTP 404).}
-  answer_pause -in $name {Press ENTER to login using the demonstration password on stdin...}
+  answer_pause -in $name {Press ENTER to continue...}
 }
 proc push_steps {name} {
   wait_for -in $name {Decoded username: tutorial; password: [REDACTED]; exact match verified.}
-  answer_pause -in $name {Press ENTER to push after login...}
+  answer_pause -in $name {Press ENTER to continue...}
 }
 
 switch -- [scenario] {
@@ -231,15 +231,15 @@ config = json.loads(pathlib.Path(sys.argv[1]).read_text())
 secret = base64.b64decode(config['auths']['127.0.0.1:5500']['auth']).decode().split(':', 1)[1]
 assert secret not in pathlib.Path(sys.argv[2]).read_text()
 } $work/config/config.json $env(TUTORIAL_TEST_LOG)
-    answer_pause -in normal {Press ENTER to push after login...}
+    answer_pause -in normal {Press ENTER to continue...}
     wait_for -in normal {Verified registry now contains demo/payload:demo (HTTP 200).}
     # Assert actual registry storage exists before cleanup, beyond snapshots.
     host_command docker container exec $id test -d /var/lib/registry/docker/registry/v2/repositories/demo/payload
-    answer_pause -in normal {Press ENTER to logout and push again (expect authentication denial)...}
+    answer_pause -in normal {Press ENTER to continue...}
     wait_for -in normal {Verified push denied after-logout}
     wait_for -in normal {Verified logout removed local auth; registry content is unchanged.}
     host_command jq --exit-status {(.auths["127.0.0.1:5500"].auth // "") == ""} $work/config/config.json
-    answer_pause -in normal {Press ENTER to remove our registry, data, images and private files...}
+    answer_pause -in normal {Press ENTER to continue...}
     finish_terminal normal 0
     verify_removed $state
 
@@ -260,7 +260,7 @@ assert secret not in pathlib.Path(sys.argv[2]).read_text()
             wait_for -in failure-$failure {Authenticated push failed.}
           } else {
             wait_for -in failure-$failure {Verified registry now contains demo/payload:demo (HTTP 200).}
-            answer_pause -in failure-$failure {Press ENTER to logout and push again (expect authentication denial)...}
+            answer_pause -in failure-$failure {Press ENTER to continue...}
             # Docker 29 can return zero when saving the erased config
             # fails. The tutorial must detect the surviving auth entry.
             wait_for -in failure-$failure {Logout left an auth entry.}
@@ -302,7 +302,7 @@ assert secret not in pathlib.Path(sys.argv[2]).read_text()
     set before [host_command docker image inspect docker-basics-login-payload:demo]
     launch image-conflict
     set work [get_work image-conflict]
-    wait_for -in image-conflict {Image name docker-basics-login-payload:demo already exists.}
+    wait_for -in image-conflict {Image names already in use: docker-basics-login-payload:demo.}
     finish_terminal image-conflict 1
     if {[file exists $work]} { fail {conflict left private files} }
     if {[host_command docker image inspect docker-basics-login-payload:demo] ne $before} {
@@ -315,7 +315,7 @@ assert secret not in pathlib.Path(sys.argv[2]).read_text()
     set before [host_command docker image inspect 127.0.0.1:5500/demo/payload:demo]
     launch push-tag-conflict
     set work [get_work push-tag-conflict]
-    wait_for -in push-tag-conflict {Image name 127.0.0.1:5500/demo/payload:demo already exists.}
+    wait_for -in push-tag-conflict {Image names already in use: 127.0.0.1:5500/demo/payload:demo.}
     finish_terminal push-tag-conflict 1
     if {[file exists $work]} { fail {push-tag conflict left private files} }
     if {[host_command docker image inspect 127.0.0.1:5500/demo/payload:demo] ne $before} {
@@ -328,7 +328,7 @@ assert secret not in pathlib.Path(sys.argv[2]).read_text()
     set before [host_command docker container inspect $id]
     launch container-conflict
     set work [get_work container-conflict]
-    wait_for -in container-conflict {Container name docker-basics-login-registry already exists.}
+    wait_for -in container-conflict {Container names already in use: docker-basics-login-registry.}
     finish_terminal container-conflict 1
     if {[file exists $work]} { fail {conflict left private files} }
     if {[host_command docker container inspect $id] ne $before} {

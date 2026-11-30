@@ -99,7 +99,7 @@ run_flask_test_container() {
 }
 
 # Remove the caller-owned ID returned in FLASK_CONTAINER_ID, never a
-# substring name match. Cancel only after successful visible cleanup.
+# substring name match. Cancel only after a successful clean up.
 stop_and_remove_flask_test_container() {
   local id=${1:-${FLASK_CONTAINER_ID:-}}
   [[ -n $id && $id == "${FLASK_CONTAINER_ID:-}" ]] || {

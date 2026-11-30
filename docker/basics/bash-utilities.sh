@@ -65,6 +65,9 @@
 #     the script exits, unless cleanup_cancel forgets it first.
 #   cleanup_cancel key
 #     Forget a command saved by cleanup_add, without running it.
+#   cleanup_now
+#     Run the commands saved by cleanup_add now, newest first, and
+#     forget each one once it succeeds.
 #   die_container_failed name status
 #     Stop the script after an interactive docker container run
 #     returns a non-zero status, and explain what may have gone wrong.
@@ -499,6 +502,30 @@ cleanup_cancel() {
     fi
   done
   die "cleanup_cancel: no cleanup command has the key $1"
+}
+
+# cleanup_now: run the commands saved by cleanup_add now, newest
+# first, and forget each one once it succeeds. Lessons call it at the
+# end, so that the reader sees each removal. Like cleanup_on_exit, it
+# prints each command before it runs it. If a command fails, it dies,
+# and the EXIT trap then retries that command and runs the rest.
+#
+# Usage: cleanup_now
+#
+# A script stopped with SIGKILL (kill -9), or by a power failure, gets
+# no chance to run its cleanup, and can leave behind what it created.
+# Its cleanup_add lines list those resources. Inspect each one before
+# you remove it, because by then its name may belong to something
+# else, for example with docker container inspect NAME or
+# docker image ls NAME.
+cleanup_now() {
+  local indexes=("${!CLEANUP_COMMANDS[@]}") command n
+  for ((n = ${#indexes[@]} - 1; n >= 0; n--)); do
+    command=${CLEANUP_COMMANDS[indexes[n]]}
+    echo "Cleaning up: $command"
+    eval "$command" || die "Cleanup failed: $command"
+    unset 'CLEANUP_KEYS[indexes[n]]' 'CLEANUP_COMMANDS[indexes[n]]'
+  done
 }
 
 # cleanup_on_exit: the EXIT trap that cleanup_add sets. It runs the

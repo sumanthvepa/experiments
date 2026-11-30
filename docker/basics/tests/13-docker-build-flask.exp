@@ -44,7 +44,6 @@ set base_before ""
 if {[host_command_succeeds docker image inspect almalinux:10-minimal]} {
   set base_before [host_command docker image inspect almalinux:10-minimal]
 }
-set native_arch [host_command docker version --format {{{.Server.Arch}}}]
 
 switch -- [scenario] {
   conflict {
@@ -71,7 +70,7 @@ switch -- [scenario] {
     cleanup_on_host docker image rm flask-test
     set tag_before [host_command docker image inspect flask-test]
     start_terminal image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in image-conflict {Image name flask-test already exists.}
+    wait_for -in image-conflict {Image names already in use: flask-test.}
     finish_terminal image-conflict 1
     if {[host_command docker image inspect flask-test] ne $tag_before} {
       fail {conflicting image changed}
@@ -83,7 +82,7 @@ switch -- [scenario] {
     cleanup_on_host docker container rm --force $id
     set container_before [host_command docker container inspect $id]
     start_tutorial
-    wait_for {Container name flask-test already exists.}
+    wait_for {Container names already in use: flask-test.}
     finish_tutorial 1
     # Full inspect covers identity, config, running state and networks.
     if {[host_command docker container inspect $id] ne $container_before} {
@@ -101,16 +100,15 @@ switch -- [scenario] {
   interrupt {
     # Interrupt after the service is ready: container and image must go.
     start_tutorial
-    answer_pause -time 900 {Press ENTER to start the Flask container...}
+    answer_pause -time 900 {Press ENTER to continue...}
     wait_for {Verified Flask HTTP JSON: {"flask_test":"works"}}
-    wait_for {Press ENTER to query the Flask API...}
+    wait_for {Press ENTER to continue...}
     press_ctrl_c
     finish_tutorial 130
   }
   normal {
     start_tutorial
-    wait_for "Verified native base architecture: $native_arch"
-    answer_pause -time 900 {Press ENTER to start the Flask container...}
+    answer_pause -time 900 {Press ENTER to continue...}
     wait_for {Verified Flask HTTP JSON: {"flask_test":"works"}}
     # Verify runtime identity, venv, package installation and real response.
     set identity [host_command docker container exec flask-test id -u]
@@ -140,9 +138,9 @@ print(sys.version)
     }
     set mapping [host_command docker container port flask-test 5000/tcp]
     if {$mapping ne "127.0.0.1:5000"} { fail {Flask publish is not loopback only} }
-    answer_pause {Press ENTER to query the Flask API...}
+    answer_pause {Press ENTER to continue...}
     wait_for {The API returned the expected JSON object.}
-    answer_pause {Press ENTER to remove the Flask container and image...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Lesson complete; owned containers and images removed.}
     finish_tutorial 0
   }

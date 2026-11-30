@@ -338,26 +338,9 @@ demonstrate printf /usr/bin/printf '["value=<%s>\\n","replacement argument"]' \
   $'value=<replacement argument>\n' printf-defaults 'replacement argument'
 read -r -p 'Press ENTER to continue...'
 
-# Remove the images this lesson built, starting with printf-defaults,
-# which was built FROM dig-entrypoint. docker image rm removes a tag;
-# Docker deletes the image's layers once no other tag or image uses them.
-# The base image is kept.
-echo 'Removing demonstration images...'
-docker image rm printf-defaults:latest
-cleanup_cancel defaults-image
-docker image rm dig-entrypoint:latest
-cleanup_cancel entrypoint-image
-docker image rm dig-cmd:latest
-cleanup_cancel cmd-image
+# Clean up. Remove the images this lesson built, starting with
+# printf-defaults, which was built FROM dig-entrypoint. docker image rm
+# removes a tag; Docker deletes the image's layers once no other tag
+# or image uses them. The base image is kept.
+cleanup_now
 echo 'Lesson complete; owned containers and images removed.'
-
-# If this script is stopped with kill -9, or the computer loses power,
-# it gets no chance to clean up, and the container and images it created
-# can be left behind. To check for them:
-#   docker container ls --all --filter name=docker-basics-dig
-#   docker image ls dig-cmd
-#   docker image ls dig-entrypoint
-#   docker image ls printf-defaults
-# Remove only what you are sure that run created:
-#   docker container rm --force docker-basics-dig
-#   docker image rm printf-defaults dig-entrypoint dig-cmd

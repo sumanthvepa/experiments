@@ -111,22 +111,17 @@ echo 'Press ENTER prompt, then run:'
 echo "  docker image ls --filter 'reference=node-test*'"
 read -r -p 'Press ENTER to continue...'
 
-# 4. Remove the images this lesson built or pulled
-echo 'Removing demonstration image: node-test2'
-docker image rm node-test2
-cleanup_cancel binary-image
+# 4. Clean up
+# Remove the node-test2 image. The base image is kept.
+cleanup_now
 echo 'Lesson complete; owned containers and images removed.'
 
 # TODO (future work): investigate a fully static Node.js binary using FROM scratch.
 # The official binaries need glibc, libstdc++ and libatomic from an OS,
 # which is why this image is built on almalinux:10-minimal.
 
-# SIGKILL cannot run traps. After a killed run, inspect before deleting:
-# docker container inspect docker-basics-node-optimized
-# docker image ls node-test2
-# Remove only confirmed leftovers with docker container rm --force ID and
-# docker image rm NAME:TAG. Never prune unrelated resources. A killed
-# download can leave node-test2/node-v*.tar.gz.part; delete it.
+# If the lesson is killed during the download, it can leave
+# node-test2/node-v*.tar.gz.part behind; delete it.
 # References:
 # https://nodejs.org/dist/
 # https://docs.docker.com/reference/dockerfile/#add

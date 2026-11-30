@@ -149,22 +149,12 @@ echo 'Verified referenced stylesheet: HTTP 200 and exact packaged style.css cont
 printf 'Open %s/ in a browser on this host.\n' "$URL"
 read -r -p 'Press ENTER to continue...'
 
-# 3. Visible cleanup, with registered fallbacks until each step succeeds.
+# 3. Clean up
+# Stop nginx, then remove what the lesson created, newest first: the
+# temporary files, the container, then the image. Build cache may remain.
 docker container stop "$ID"
-remove_owned_container
-cleanup_cancel website-container
-remove_owned_image "$IMAGE:latest"
-cleanup_cancel website-image
-rm --recursive --force -- "$SCRATCH"
-cleanup_cancel website-files
+cleanup_now
 echo 'Lesson complete; owned website resources removed.'
-# SIGKILL cannot run traps. Inspect possible leftovers before removing only
-# confirmed owned container IDs/image tags (check the website-run label):
-# docker container inspect website-test
-# docker image inspect website-test
-# docker container rm --force CONTAINER_ID
-# docker image rm website-test:latest
-# Build cache may remain; do not prune unrelated resources.
 # References:
 # https://docs.docker.com/reference/dockerfile/#copy
 # https://docs.nginx.com/nginx/admin-guide/web-server/serving-static-content/

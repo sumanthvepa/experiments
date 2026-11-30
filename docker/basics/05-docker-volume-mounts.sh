@@ -51,7 +51,7 @@ pull_image_if_absent_and_keep almalinux:10-minimal
 #
 # Usage: create_demo_volume name
 #   name: the name of the volume. It is also the key of the cleanup
-#         command, for cleanup_cancel.
+#         command.
 #
 # The examples need new, empty volumes. docker volume create does not
 # fail if a volume with the name already exists. It just prints the
@@ -65,8 +65,7 @@ pull_image_if_absent_and_keep almalinux:10-minimal
 # The saved cleanup command attempts to remove the volume if the
 # script stops part way through. A surviving container can keep the
 # volume in use, so this can fail. See the recovery commands below.
-# The end of the script removes the volumes itself, to show how,
-# and then cleanup_cancel forgets the saved commands.
+# The end of the script runs the saved commands with cleanup_now.
 create_demo_volume() {
   local name=$1
   if docker volume inspect "$name" >/dev/null 2>&1; then
@@ -392,15 +391,12 @@ docker volume ls
 # Inspect an existing container before removing it, because a name
 # conflict may involve a container from another run.
 
-# You can remove a volume using docker volume rm. Note that you
-# cannot remove a volume that is in use by a container, even a
-# stopped one. All the containers above have been removed, so the
+# Clean up
+# Remove the three volumes, newest first, with docker volume rm. Note
+# that you cannot remove a volume that is in use by a container, even
+# a stopped one. All the containers above have been removed, so the
 # volumes are no longer in use. docker volume rm prints the name of
-# each volume that it removed.
-echo 'Cleaning up...'
-docker volume rm 'docker-basics-test-volume' \
-  'docker-basics-copy-volume' 'docker-basics-nocopy-volume'
-cleanup_cancel 'docker-basics-test-volume'
-cleanup_cancel 'docker-basics-copy-volume'
-cleanup_cancel 'docker-basics-nocopy-volume'
-echo '...cleanup completed.'
+# each volume that it removed. The base image, almalinux:10-minimal,
+# is kept.
+cleanup_now
+echo 'Lesson complete; the volumes are removed.'

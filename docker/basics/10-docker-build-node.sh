@@ -117,18 +117,13 @@ echo '  docker container run --rm --interactive --tty node-test'
 echo 'Exit node with .exit before you press ENTER: the image is removed next.'
 read -r -p 'Press ENTER to continue...'
 
-# 4. Remove the images this lesson built or pulled
-echo 'Removing node-test:latest...'
-docker image rm node-test:latest
-cleanup_cancel node-image
+# 4. Clean up
+# Remove the node-test image. The base image is kept.
+cleanup_now
 echo 'Lesson complete; owned container and images removed.'
 
-# SIGKILL cannot run traps. After a killed run, inspect before deleting:
-# docker container inspect docker-basics-node
-# docker image ls node-test
-# Remove only confirmed leftovers with docker container rm --force ID and
-# docker image rm NAME:TAG. Never prune unrelated resources. A killed
-# download can leave node-test/nodesource_setup_*.sh.part; delete it.
+# If the lesson is killed during the download, it can leave
+# node-test/nodesource_setup_*.sh.part behind; delete it.
 # References:
 # https://github.com/nodesource/distributions
 # https://docs.docker.com/reference/dockerfile/#arg

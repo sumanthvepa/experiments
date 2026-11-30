@@ -306,28 +306,15 @@ PLATFORM=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$FOREIGN_I
 run_example "$FOREIGN_IMAGE" "$FOREIGN_UNAME"
 read -r -p 'Press ENTER to continue...'
 
-# 5. Visible cleanup. rm removes our builder and its cache volume, not the
-# pre-existing builders or their caches. Keep fallbacks until removal succeeds.
-for NAME in "$FOREIGN_IMAGE" "$NATIVE_IMAGE"; do
-  remove_container "$NAME"
-  cleanup_cancel "$NAME-container"
-  remove_image "$NAME:latest"
-  cleanup_cancel "$NAME-image"
-done
-remove_builder
-cleanup_cancel buildx-builder
-remove_volume
-cleanup_cancel buildx-volume
-if [[ $BUILDKIT_CREATED == yes ]]; then
-  remove_image "$BUILDKIT_IMAGE" "$BUILDKIT_ID"
-  cleanup_cancel buildkit-image
-fi
+# 5. Clean up
+# Remove what the lesson created, newest first: the example containers
+# and images, the builder, its cache volume, the BuildKit image if this
+# run pulled it, then the private workspace. docker buildx rm removes
+# only our builder, not the builders that were already here or their
+# caches. Then check that the original builders, the selected builder
+# and the Docker context are unchanged.
+cleanup_now
 [[ $(docker buildx ls --format '{{json .}}' | jq --exit-status --slurp --raw-output '[.[] | select(.Current) | .Name] | unique | select(length == 1) | .[0]') == "$ORIGINAL_BUILDER" ]] || die 'Original builder selection changed.'
 [[ $(docker context show) == "$ORIGINAL_CONTEXT" ]] || die 'Original Docker context changed.'
 [[ $(docker buildx ls --format '{{json .}}' | sort) == "$ORIGINAL_BUILDERS" ]] || die 'Original builder inventory changed.'
-rm --recursive --force -- "$SCRATCH"
-cleanup_cancel buildx-files
 echo 'Buildx lesson complete; original builder selection preserved and owned resources removed.'
-# SIGKILL cannot run traps. Inspect the printed workspace/private BUILDX_CONFIG,
-# builder/container/volume and ownership labels before manual removal. Remove
-# only confirmed owned resources, never global prune or another builder's cache.
