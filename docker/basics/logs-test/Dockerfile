@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
 # logs-test/Dockerfile: Build the image whose main process prints the
-# log records for lesson 12
+# log records for lesson 13
 #
 # Copyright (C) 2026 Sumanth Vepa.
 #

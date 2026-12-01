@@ -1,7 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
-# 12-docker-logs.sh: Explore Docker container logs
+# 13-docker-logs.sh: Explore Docker container logs
 #
 # Copyright (C) 2026 Sumanth Vepa.
 #
@@ -129,7 +129,7 @@ source ./bash-utilities.sh
 # base image, if it is already here, is built for the daemon's CPU. If
 # a check fails, inspect what it names and fix it by hand before
 # running the script again.
-echo '12-docker-logs: retrieve, filter and follow container output'
+echo '13-docker-logs: retrieve, filter and follow container output'
 die_if_not_available dirname mktemp rm cat sleep grep cut sort head
 die_if_not_docker_available
 die_if_docker_image_exists logs-test

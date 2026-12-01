@@ -1,7 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
-# logs-test/generate-logs.sh: Print the log records that lesson 12
+# logs-test/generate-logs.sh: Print the log records that lesson 13
 # reads with docker container logs
 #
 # Copyright (C) 2026 Sumanth Vepa.
