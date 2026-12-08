@@ -1,7 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
-# 14-docker-build-postgres-manual.sh: Explore building a postgres
+# 15-docker-build-postgres-manual.sh: Explore building a postgres
 # Docker image, that required manual invocation of a setup script
 # inside the image
 #
@@ -28,7 +28,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # die reports fatal errors; cleanup_add/cancel restore owned resources.
 source ./bash-utilities.sh
 
-echo '14-docker-build-postgres-manual: initialize and start PostgreSQL manually'
+echo '15-docker-build-postgres-manual: initialize and start PostgreSQL manually'
 # Host: Bash, Docker/Buildx, curl, sha256sum, ss and the core utilities below.
 # Needs network access to Docker Hub, PGDG and AlmaLinux repositories;
 # missing gosu assets also need GitHub. No host psql or package install.

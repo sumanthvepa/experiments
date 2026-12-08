@@ -1,7 +1,7 @@
 #!/usr/bin/expect -f
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
-# 14-docker-build-postgres-manual.exp: Verify manual PostgreSQL setup
+# 15-docker-build-postgres-manual.exp: Verify manual PostgreSQL setup
 #
 # Copyright (C) 2026 Sumanth Vepa.
 #
@@ -33,7 +33,7 @@ proc fixture_state {} {
     find . -maxdepth 1 ! -name '*-improvements.md' -printf '%P %m %u %g %y\n' | sort
     find postgres-manual -printf '%p %m %u %g %y\n' | sort
     find postgres-manual -type f -exec sha256sum {} + | sort
-    sha256sum 14-docker-build-postgres-manual.sh bash-utilities.sh
+    sha256sum 15-docker-build-postgres-manual.sh bash-utilities.sh
     find /tmp -maxdepth 1 -name 'docker-basics-postgres-manual.*' -printf '%p %m %u %g %y\n' | sort
   } bash $basics]
 }

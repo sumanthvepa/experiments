@@ -37,7 +37,7 @@ echo '15-docker-build-postgres-test: automate PostgreSQL initialization and star
 # The TCP client runs inside the container. Lesson 16 explores host access.
 # No host files are mounted. Other distributions, CPUs, rootless/userns
 # remapping and SELinux-enabled daemons are untested; native arm64 tested.
-# Lessons 08/09 cover COPY, build context, ENTRYPOINT and CMD. In lesson 14
+# Lessons 08/09 cover COPY, build context, ENTRYPOINT and CMD. In lesson 15
 # the reader invoked setup-postgres.sh manually. Here ENTRYPOINT does that
 # work automatically; CMD ["postgres"] supplies the default server command.
 
