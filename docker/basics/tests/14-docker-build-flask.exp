@@ -1,7 +1,7 @@
 #!/usr/bin/expect -f
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
-# 13-docker-build-flask.exp: Verify Flask HTTP and preservation
+# 14-docker-build-flask.exp: Verify Flask HTTP and preservation
 #
 # Copyright (C) 2026 Sumanth Vepa.
 #
@@ -36,7 +36,7 @@ proc fixture_state {} {
     find . -maxdepth 1 ! -name '*-improvements.md' -printf '%P %m %u %g %y\n' | sort
     find flask-test -printf '%p %m %u %g %y\n' | sort
     find flask-test -type f -exec sha256sum {} + | sort
-    sha256sum 13-docker-build-flask.sh docker-build-flask-test-utilities.sh bash-utilities.sh
+    sha256sum 14-docker-build-flask.sh docker-build-flask-test-utilities.sh bash-utilities.sh
   } bash $basics]
 }
 set fixtures_before [fixture_state]
@@ -55,8 +55,8 @@ switch -- [scenario] {
       }
     }
     if {[host_command docker container ls --all --quiet \
-        --filter {name=^/flask-test$}] ne ""} {
-      fail {Refusing conflict fixture: container flask-test already exists.}
+        --filter {name=^/docker-basics-flask$}] ne ""} {
+      fail {Refusing conflict fixture: container docker-basics-flask already exists.}
     }
     host_command bash -c {
       set -euo pipefail
@@ -77,12 +77,12 @@ switch -- [scenario] {
     }
     host_command docker image rm flask-test
     cancel_cleanup_on_host
-    set id [host_command docker container create --name flask-test \
+    set id [host_command docker container create --name docker-basics-flask \
       $fixture /sentinel]
     cleanup_on_host docker container rm --force $id
     set container_before [host_command docker container inspect $id]
     start_tutorial
-    wait_for {Container names already in use: flask-test.}
+    wait_for {Container names already in use: docker-basics-flask.}
     finish_tutorial 1
     # Full inspect covers identity, config, running state and networks.
     if {[host_command docker container inspect $id] ne $container_before} {
@@ -110,38 +110,40 @@ switch -- [scenario] {
     start_tutorial
     answer_pause -time 900 {Press ENTER to continue...}
     wait_for {Verified Flask HTTP JSON: {"flask_test":"works"}}
-    # Verify runtime identity, venv, package installation and real response.
-    set identity [host_command docker container exec flask-test id -u]
+    # Verify runtime identity, Python, package installation and real response.
+    set identity [host_command docker container exec docker-basics-flask id -u]
     if {$identity ne "2500"} { fail {Flask did not run as uid 2500} }
-    host_command docker container exec flask-test python -c {
+    host_command docker container exec docker-basics-flask python -c {
 import sys, importlib.metadata as m
-assert sys.version_info[:2] == (3, 12)
-assert sys.prefix == '/opt/flask/production-venv'
+assert sys.version_info[:2] == (3, 14)
+assert sys.prefix == '/usr'
 assert m.version('Flask') == '3.1.1'
 import gunicorn
 print(sys.version)
 }
-    host_command docker container exec flask-test /bin/bash -c {
+    host_command docker container exec docker-basics-flask /bin/bash -c {
       set -euo pipefail
       test "$HOME" = /opt/flask
       test -w "$HOME"
       test -x /usr/bin/false
       test "$(getent passwd flask | cut -d: -f7)" = /usr/bin/false
     }
-    host_command docker container exec flask-test python -m pip --no-cache-dir check
+    host_command docker container exec docker-basics-flask python -m pip --no-cache-dir check
     set response [host_command curl --noproxy * --fail --silent --show-error \
       --connect-timeout 1 --max-time 2 http://127.0.0.1:5000/]
     if {[host_command bash -c {jq --exit-status ' . == {"flask_test":"works"} ' <<< "$1"} bash $response] ne "true"} { fail {Unexpected Flask HTTP response} }
-    set server_log [host_command bash -c {docker container logs flask-test 2>&1}]
+    set server_log [host_command bash -c {docker container logs docker-basics-flask 2>&1}]
     if {[string match {*Control server error:*} $server_log]} {
       fail {Gunicorn control server could not start}
     }
-    set mapping [host_command docker container port flask-test 5000/tcp]
+    set mapping [host_command docker container port docker-basics-flask 5000/tcp]
     if {$mapping ne "127.0.0.1:5000"} { fail {Flask publish is not loopback only} }
+    wait_for {Processes in the container:}
     answer_pause {Press ENTER to continue...}
-    wait_for {The API returned the expected JSON object.}
+    wait_for {Exit status: 0}
+    wait_for {Shutting down: Master}
     answer_pause {Press ENTER to continue...}
-    wait_for {Lesson complete; owned containers and images removed.}
+    wait_for {Lesson complete; the container and the image are removed.}
     finish_tutorial 0
   }
 }

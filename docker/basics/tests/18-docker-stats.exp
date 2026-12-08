@@ -56,14 +56,14 @@ proc exercise_stream {} {
   if {$id ne $actual} { fail {owned container identity differs from Docker} }
   set mapping [host_command docker container port $id 5000/tcp]
   if {$mapping ne "127.0.0.1:5000"} { fail {HTTP publish is not loopback only} }
-  # Complete the deferred shared-context runtime regression from lesson13.
+  # Complete the deferred shared-context runtime regression from lesson 14.
   if {[host_command docker container exec $id id -u] ne "2500"} {
     fail {Flask process does not use uid2500}
   }
   host_command docker container exec $id python -c {
 import sys, importlib.metadata as m
-assert sys.version_info[:2] == (3, 12)
-assert sys.prefix == '/opt/flask/production-venv'
+assert sys.version_info[:2] == (3, 14)
+assert sys.prefix == '/usr'
 assert m.version('Flask') == '3.1.1'
 import gunicorn
 }

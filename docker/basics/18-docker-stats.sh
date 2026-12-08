@@ -33,7 +33,7 @@ echo '18-docker-stats: interpret and stream metrics for one Flask container'
 # The helper checks these before building. Registry/package network access
 # is needed for an uncached build. Docker access may require sudo.
 # All executable commands below run on the host. The service runs inside
-# its own container, using lesson 13's native AlmaLinux/Python/venv image.
+# its own container, using lesson 14's native AlmaLinux/Python image.
 # Port 5000 must be free: publish 127.0.0.1:5000 to container TCP 5000,
 # only for this host's HTTP checks. A conflict fails without stopping the
 # other service. No bind mounts, firewall rules or daemon settings change.
@@ -41,7 +41,7 @@ echo '18-docker-stats: interpret and stream metrics for one Flask container'
 # metrics are not evidence of zero usage. Other daemon modes/platforms
 # can expose different metrics. This lesson requires usable Linux stats.
 
-# 1. Build and verify the service independently of lesson 13
+# 1. Build and verify the service independently of lesson 14
 die_if_not_docker_available
 # Existing flask-test tags and stats-test containers are conflicts, never
 # resources to replace. Check the container name before even building.

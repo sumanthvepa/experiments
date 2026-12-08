@@ -24,7 +24,7 @@
 set -euo pipefail
 
 # This entry point script looks at the values of various environment
-# variable and either runs flask or gunicorn to run the Flask
+# variables and either runs flask or gunicorn to run the Flask
 # application specified by the FLASK_APP environment variable on the
 # port specified by FLASK_PORT environment variable.
 
