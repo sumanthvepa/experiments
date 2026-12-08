@@ -123,7 +123,7 @@ printf "PGPASSWORD='postgres-demo-only' psql --host=127.0.0.1 --port=%s --userna
 # export POSTGRES_PASSWORD='postgres-demo-only'
 # docker-entrypoint.sh bash
 # This initializes and opens bash without leaving a server running. Start
-# it explicitly with: exec gosu postgres postgres -D /var/lib/pgsql/16/data
+# it explicitly with: exec gosu postgres postgres -D /var/lib/pgsql/19/data
 # A shell export affects only its container, not an already running server.
 read -r -p 'Press ENTER to continue...'
 

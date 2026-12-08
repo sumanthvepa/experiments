@@ -42,8 +42,8 @@ echo '15-docker-build-postgres-test: automate PostgreSQL initialization and star
 # work automatically; CMD ["postgres"] supplies the default server command.
 
 # 1. Build a reusable image
-# Read postgres-test/Dockerfile and its scripts: PGDG's EL10 PG16 packages
-# use /usr/pgsql-16. gosu runs database steps as Linux user postgres while
+# Read postgres-test/Dockerfile and its scripts: PGDG's EL10 PG19 packages
+# use /usr/pgsql-19. gosu runs database steps as Linux user postgres while
 # POSTGRES_USER names a database role. initdb creates the cluster only once,
 # then a socket-only temporary server creates POSTGRES_DB and runs trusted
 # initialization files before stopping. A completion marker prevents a

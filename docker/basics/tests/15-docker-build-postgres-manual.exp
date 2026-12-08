@@ -95,7 +95,7 @@ switch -- [scenario] {
     answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {manual-postgres> }
     type_line {postgres --version}
-    wait_for_regexp {postgres \(PostgreSQL\) 16\.[0-9]+}
+    wait_for_regexp {postgres \(PostgreSQL\) 19\.[0-9]+}
     wait_for {manual-postgres> }
     type_line {printf '%s\n' "${PGDATA:-not set until setup}"}
     wait_for {not set until setup}
@@ -120,12 +120,12 @@ switch -- [scenario] {
     cancel_cleanup_on_host
     host_command docker container exec postgres-manual-test /bin/bash -c {
       set -euo pipefail
-      test "$(stat -c %U /var/lib/pgsql/16/data)" = postgres
-      test "$(stat -c %a /var/lib/pgsql/16/data)" = 700
-      test "$(cat /var/lib/pgsql/16/data/PG_VERSION)" = 16
-      test -f /var/lib/pgsql/16/data/.docker-postgres-initialized
+      test "$(stat -c %U /var/lib/pgsql/19/data)" = postgres
+      test "$(stat -c %a /var/lib/pgsql/19/data)" = 700
+      test "$(cat /var/lib/pgsql/19/data/PG_VERSION)" = 19
+      test -f /var/lib/pgsql/19/data/.docker-postgres-initialized
       test -f /usr/share/zoneinfo/Asia/Kolkata
-      rpm -q postgresql16-server tzdata
+      rpm -q postgresql19-server tzdata
       gosu --version
     }
     set mapping [host_command docker container port postgres-manual-test 5432/tcp]

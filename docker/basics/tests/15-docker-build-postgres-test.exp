@@ -93,7 +93,7 @@ switch -- [scenario] {
   normal {
     start_tutorial
     answer_pause -time 1200 {Press ENTER to continue...}
-    wait_for_regexp {postgres \(PostgreSQL\) 16\.[0-9]+}
+    wait_for_regexp {postgres \(PostgreSQL\) 19\.[0-9]+}
     wait_for {Informational --version succeeded without database initialization.}
     wait_for {PostgreSQL TCP readiness verified.}
     wait_for {Verified automated PostgreSQL TCP query: postgres|postgres|42}
@@ -102,12 +102,12 @@ switch -- [scenario] {
     host_command docker container exec postgres-test-test /bin/bash -c {
       set -euo pipefail
       test "$(cat /proc/1/comm)" = postgres
-      test "$(stat -c %U /var/lib/pgsql/16/data)" = postgres
-      test "$(stat -c %a /var/lib/pgsql/16/data)" = 700
-      test "$(cat /var/lib/pgsql/16/data/PG_VERSION)" = 16
-      test -f /var/lib/pgsql/16/data/.docker-postgres-initialized
+      test "$(stat -c %U /var/lib/pgsql/19/data)" = postgres
+      test "$(stat -c %a /var/lib/pgsql/19/data)" = 700
+      test "$(cat /var/lib/pgsql/19/data/PG_VERSION)" = 19
+      test -f /var/lib/pgsql/19/data/.docker-postgres-initialized
       test -f /usr/share/zoneinfo/Asia/Kolkata
-      rpm -q postgresql16-server tzdata
+      rpm -q postgresql19-server tzdata
       gosu --version
       test "$(ps -o user= -p 1 | tr -d ' ')" = postgres
     }

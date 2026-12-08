@@ -28,13 +28,13 @@ for variable in DOCKER_POSTGRES_DEBUG POSTGRES_DIST_DIR POSTGRES_USER \
     POSTGRES_PASSWORD POSTGRES_DB POSTGRES_HOST_AUTH_METHOD PGDATA; do
   [[ -n ${!variable:-} ]] || { echo "$variable must be nonempty." >&2; exit 1; }
 done
-# PostgreSQL 16 initdb cannot quote double quotes in its password SQL and
+# PostgreSQL 19 initdb cannot quote double quotes in its password SQL and
 # creates plpgsql, whose extension-owner substitutions reject these names.
 # Mirror those upstream limits before initdb can emit password SQL.
 case $POSTGRES_USER in
   *'"'*|*"'"*|*'$'*|*\\*|*$'\n'*|*$'\r'*|*'--'*|*'/*'*|*'*/'*|\
   *'@extowner@'*|*'@extschema'*|*MODULE_PATHNAME*)
-    echo 'POSTGRES_USER violates PostgreSQL 16 initdb/extension-owner naming rules; see setup-postgres.sh --help.' >&2
+    echo 'POSTGRES_USER violates PostgreSQL 19 initdb/extension-owner naming rules; see setup-postgres.sh --help.' >&2
     exit 1;;
 esac
 [[ -v POSTGRES_INITDB_ARGS && -v POSTGRES_INITDB_WALDIR ]] || exit 1

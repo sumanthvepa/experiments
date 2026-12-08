@@ -38,22 +38,22 @@ ARG ARCH_SUFFIX
 RUN test "$ARCH_SUFFIX" = amd64 || test "$ARCH_SUFFIX" = arm64
 
 # EL10 uses ordinary PostgreSQL packages, not EL8/9 module streams.
-# We choose PGDG's versioned PG16 packages and /usr/pgsql-16 paths.
+# We choose PGDG's versioned PG19 packages and /usr/pgsql-19 paths.
 # The tutorial supplies a fresh EL10 repository RPM in a temporary context.
 COPY ${ARCH_SUFFIX}/pgdg-redhat-repo-latest.noarch.rpm /tmp/pgdg.rpm
 COPY ${ARCH_SUFFIX}/gosu-${ARCH_SUFFIX} /usr/local/bin/gosu
 RUN chmod 0755 /usr/local/bin/gosu \
     && rpm -i /tmp/pgdg.rpm \
-    && microdnf -y --disablerepo='pgdg*' --enablerepo=pgdg-common --enablerepo=pgdg16 install \
-         postgresql16-server tzdata vim zstd gzip xz procps-ng iproute \
+    && microdnf -y --disablerepo='pgdg*' --enablerepo=pgdg-common --enablerepo=pgdg19 install \
+         postgresql19-server tzdata vim zstd gzip xz procps-ng iproute \
     && microdnf clean all \
     && rm /tmp/pgdg.rpm \
     && test -f /usr/share/zoneinfo/Asia/Kolkata \
-    && /usr/local/bin/gosu postgres /usr/pgsql-16/bin/postgres --version
+    && /usr/local/bin/gosu postgres /usr/pgsql-19/bin/postgres --version
 
 COPY --chmod=0755 setup-postgres.sh initialize-postgres.sh /usr/local/bin/
 RUN mkdir -p /docker-entrypoint-initdb.d
-ENV PATH="/usr/pgsql-16/bin:${PATH}"
+ENV PATH="/usr/pgsql-19/bin:${PATH}"
 STOPSIGNAL SIGINT
 EXPOSE 5432
 # No entrypoint: the reader explicitly invokes setup-postgres.sh.

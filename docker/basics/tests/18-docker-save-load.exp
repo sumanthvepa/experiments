@@ -89,8 +89,8 @@ with tarfile.open(path) as archive:
     host_command docker container exec $name /bin/bash -c {
       set -euo pipefail
       test "$(cat /proc/1/comm)" = postgres
-      test "$(cat /var/lib/pgsql/16/data/PG_VERSION)" = 16
-      test -f /var/lib/pgsql/16/data/.docker-postgres-initialized
+      test "$(cat /var/lib/pgsql/19/data/PG_VERSION)" = 19
+      test -f /var/lib/pgsql/19/data/.docker-postgres-initialized
     }
     answer_pause {Press ENTER to continue...}
     set filesystem_tar [lindex [wait_for_regexp {Verified stopped filesystem archive: ([^\r\n]+)}] 1]
@@ -102,7 +102,7 @@ assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 with tarfile.open(path) as archive:
     assert archive.extractfile('tutorial-filesystem-marker').read() == b'filesystem marker: 42\n'
     assert 'manifest.json' not in archive.getnames()
-    assert 'var/lib/pgsql/16/data/PG_VERSION' not in archive.getnames()
+    assert 'var/lib/pgsql/19/data/PG_VERSION' not in archive.getnames()
     } $filesystem_tar
     if {[host_command docker container inspect --format {{{.State.Status}} {{.State.ExitCode}}} $export_name] ne "exited 0"} {
       fail {Filesystem source was not stopped cleanly.}

@@ -87,7 +87,7 @@ fi
 # https://github.com/tianon/gosu/blob/1.17/INSTALL.md in a private keyring.
 printf '%s  %s\n' "$GOSU_SHA" "$GOSU" | sha256sum --check
 
-# 2. Build PGDG's PG16 package layout, without obsolete EL9 module commands.
+# 2. Build PGDG's PG19 package layout, without obsolete EL9 module commands.
 pull_image_if_absent_and_keep almalinux:10-minimal
 die_if_image_not_native almalinux:10-minimal
 cleanup_add postgres-image remove_owned_image postgres-manual
@@ -166,7 +166,7 @@ POSTGRES_INITDB_WALDIR and POSTGRES_HOST_AUTH_METHOD. See its help.
 CLIENT
 read -r -p 'Press ENTER to continue...'
 # Stop the exec-started server explicitly before stopping PID1 (bash).
-docker container exec "$CONTAINER_ID" gosu postgres pg_ctl -D /var/lib/pgsql/16/data -m fast -w -t 30 stop
+docker container exec "$CONTAINER_ID" gosu postgres pg_ctl -D /var/lib/pgsql/19/data -m fast -w -t 30 stop
 docker container stop "$CONTAINER_ID"
 
 # Clean up: remove the container, the image and the temporary build

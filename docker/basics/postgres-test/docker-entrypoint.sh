@@ -34,7 +34,7 @@ Initialize once, then run postgres (default) or an interactive bash shell.
 Inputs: POSTGRES_PASSWORD (required for setup), POSTGRES_USER, POSTGRES_DB,
 POSTGRES_INITDB_ARGS, POSTGRES_INITDB_WALDIR, POSTGRES_HOST_AUTH_METHOD,
 POSTGRES_DIST_DIR, PGDATA and DOCKER_POSTGRES_DEBUG=1 (no password logging).
-POSTGRES_USER must satisfy PostgreSQL 16 initdb/extension-owner rules:
+POSTGRES_USER must satisfy PostgreSQL 19 initdb/extension-owner rules:
 no quotes, $, backslash, newline/CR, --, /*, */, @extowner@, @extschema,
 or MODULE_PATHNAME. Spaces and semicolons are supported.
 Trusted initialization files in /docker-entrypoint-initdb.d run in name order:
@@ -43,8 +43,8 @@ HELP
 }
 
 case ${1:-} in -h|--help|'-?') usage; exit 0;; esac
-export POSTGRES_DIST_DIR=${POSTGRES_DIST_DIR:-/usr/pgsql-16}
-export PGDATA=${PGDATA:-/var/lib/pgsql/16/data}
+export POSTGRES_DIST_DIR=${POSTGRES_DIST_DIR:-/usr/pgsql-19}
+export PGDATA=${PGDATA:-/var/lib/pgsql/19/data}
 export DOCKER_POSTGRES_DEBUG=${DOCKER_POSTGRES_DEBUG:-0}
 export POSTGRES_USER=${POSTGRES_USER:-postgres}
 export POSTGRES_DB=${POSTGRES_DB:-$POSTGRES_USER}

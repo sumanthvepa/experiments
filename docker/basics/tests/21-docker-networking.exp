@@ -77,8 +77,8 @@ proc check_live_database {} {
     [[ $result == sample-db-ready ]]
     docker container exec "$id" bash -ec '
       test "$(cat /proc/1/comm)" = postgres
-      test "$(cat /var/lib/pgsql/16/data/PG_VERSION)" = 16
-      test -f /var/lib/pgsql/16/data/.docker-postgres-initialized'
+      test "$(cat /var/lib/pgsql/19/data/PG_VERSION)" = 19
+      test -f /var/lib/pgsql/19/data/.docker-postgres-initialized'
     # Active endpoint removal must fail without changing either object.
     before=$(docker network inspect "$network")
     if docker network rm "$network" >/dev/null 2>&1; then

@@ -445,15 +445,16 @@ CLEANUP_COMMANDS=()
 # They should return instead of exit, so the other cleanups still run.
 #
 # cleanup_add sets the EXIT trap to cleanup_on_exit. It also sets the
-# INT trap, for Ctrl-C, and the TERM trap, for kill, to exit with 130
-# or 143. These are 128 plus the numbers of the signals, the statuses
-# that the shell reports for a program stopped by them. Without these
-# two traps, bash still runs the EXIT trap when one of these signals
-# stops the script, but $? is then 0, and cleanup_on_exit would exit
-# with 0, as if the script had succeeded.
+# INT trap, for Ctrl-C, the TERM trap, for kill, and the HUP trap, for
+# a terminal that is closed, to exit with 130, 143 or 129. These are
+# 128 plus the numbers of the signals, the statuses that the shell
+# reports for a program stopped by them. Without these three traps,
+# bash still runs the EXIT trap when one of these signals stops the
+# script, but $? is then 0, and cleanup_on_exit would exit with 0, as
+# if the script had succeeded.
 # A script that sets its own EXIT trap afterwards replaces the
-# cleanup. A script that changes the INT or TERM trap must set it back
-# to 'exit 130' or 'exit 143' afterwards.
+# cleanup. A script that changes the INT, TERM or HUP trap must set it
+# back to 'exit 130', 'exit 143' or 'exit 129' afterwards.
 #
 # Do not call cleanup_add in a subshell, for example in $(...) or in a
 # pipeline. The subshell has its own copy of the saved commands, and
@@ -480,6 +481,7 @@ cleanup_add() {
   trap cleanup_on_exit EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
+  trap 'exit 129' HUP
 }
 
 # cleanup_cancel: forget a command saved by cleanup_add, without
@@ -534,8 +536,14 @@ cleanup_now() {
 # status that the script was exiting with. If that status is 0 but a
 # command failed, it exits with 1 instead, so that the script does not
 # report success when its cleanup failed.
+#
+# The trap runs with the script's set -e. set +e turns it off, so that
+# a failed message cannot stop the cleanup. When the terminal has been
+# closed, echo fails, and with set -e the script would exit before
+# running a single command.
 cleanup_on_exit() {
   local status=$?
+  set +e
   local indexes=("${!CLEANUP_COMMANDS[@]}")
   local command
   local n
