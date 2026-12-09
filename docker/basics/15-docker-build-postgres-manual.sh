@@ -1,9 +1,8 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
-# 15-docker-build-postgres-manual.sh: Explore building a postgres
-# Docker image, that required manual invocation of a setup script
-# inside the image
+# 15-docker-build-postgres-manual.sh: Explore building a PostgreSQL
+# image, and initializing and starting its database by hand
 #
 # Copyright (C) 2024-26 Sumanth Vepa.
 #
@@ -22,154 +21,261 @@
 # <https://www.gnu.org/licenses/>.
 # -------------------------------------------------------------------
 
-# Strict Bash stops failed commands, unset inputs and failed pipelines.
+# What this lesson teaches
+# ------------------------
+# This lesson builds an image with the PostgreSQL 19 database server
+# installed, and then does by hand, one step at a time, what a
+# database image usually does on its own when a container starts:
+# create the database files, and start the server.
+#
+# Installing the server package does not create a database. Before
+# PostgreSQL can start, initdb must create a database cluster: the
+# directory, PGDATA, that holds the databases and the server's
+# configuration. An image cannot ship one ready made, because the
+# cluster holds settings, such as the password, that each container
+# chooses for itself. So database images run a setup script when the
+# container starts. This image does not: its CMD is bash, so a
+# container starts a shell, and nothing else.
+#
+# Lesson 10 installed Node.js from a vendor's repository. PostgreSQL
+# comes the same way, from the PostgreSQL Global Development Group
+# (PGDG). postgres-manual/Dockerfile copies in PGDG's repository RPM,
+# which adds the repository, and then installs from it:
+#
+#   COPY .../pgdg-redhat-repo-latest.noarch.rpm
+#   RUN rpm -i ... && microdnf install postgresql19-server util-linux
+#                        adds PGDG's repository, and installs the
+#                        server in /usr/pgsql-19. util-linux adds
+#                        setpriv, which runs a command as another
+#                        user. PostgreSQL refuses to run as root, so
+#                        the scripts run initdb and postgres as the
+#                        Linux user postgres.
+#   COPY setup-postgres.sh initialize-postgres.sh /usr/local/bin/
+#                        adds the setup scripts, which this lesson
+#                        runs by hand.
+#   CMD ["/bin/bash"]    starts a shell, not the database.
+#
+# PGDG updates its repository RPM when it adds a PostgreSQL release.
+# The lesson downloads the latest RPM for each CPU before it builds.
+# If one has changed, it replaces the copy in postgres-manual/, and
+# says that the file should be committed to git.
+#
+# Lesson 14 ran a server as the container's main process, PID 1.
+# Here, PID 1 is bash, and docker container exec (lesson 13) starts
+# everything else in the running container:
+#
+#   docker container exec --interactive --tty ... /bin/bash
+#                        opens a second shell in the container.
+#   docker container exec ... setup-postgres.sh bash
+#                        creates the database cluster, and exits.
+#   docker container exec --detach ... setup-postgres.sh postgres
+#                        starts the server in the background. The
+#                        exec command returns at once; the server
+#                        keeps running in the container.
+#
+# A server started with exec is not the main process:
+#
+#    container docker-basics-postgres-manual
+#   +----------------------------------------------------+
+#   | PID 1  /bin/bash             CMD, started by run   |
+#   |        postgres -D PGDATA    started by exec       |
+#   |          postgres: checkpointer, walwriter, ...    |
+#   +----------------------------------------------------+
+#
+# docker container stop sends its signal only to PID 1 (lesson 04).
+# When PID 1 exits, the kernel kills every other process in the
+# container at once, and the server gets no chance to shut down
+# cleanly. So the lesson stops the server itself before it stops the
+# container.
+#
+# The container publishes the server's port only on the host's
+# loopback address, as lesson 14 did, and gets the password from the
+# host with --env POSTGRES_PASSWORD (lesson 07). The password is a
+# demonstration value, never a real one.
+#
+# Finally, the lesson queries the database over TCP, and stops the
+# server and the container. It removes everything that it creates,
+# but always keeps the base image, almalinux:10-minimal.
+
+# Stop on unexpected errors, unset variables and failed pipelines.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-# die reports fatal errors; cleanup_add/cancel restore owned resources.
+# die reports errors; cleanup_add/cleanup_cancel remove owned resources
+# on success, failure, Ctrl-C (130) and SIGTERM (143).
 source ./bash-utilities.sh
 
-echo '15-docker-build-postgres-manual: initialize and start PostgreSQL manually'
-# Host: Bash, Docker/Buildx, curl, sha256sum, ss and the core utilities below.
-# Needs network access to Docker Hub, PGDG and AlmaLinux repositories;
-# missing gosu assets also need GitHub. No host psql or package install.
-# Run by path from any directory. Use a local Linux Docker daemon.
-# Lessons 08/09 explain builds and CMD. Here CMD is bash, so installing
-# database packages alone starts neither a cluster nor a database server.
-# No bind mounts: host SELinux labels do not apply. Other distributions,
-# CPUs, rootless/userns-remap and SELinux-enabled daemons are untested.
-die_if_not_available cat curl sha256sum ss uname mktemp cp rm mkdir dirname sleep
+# Check the prerequisites: that the commands the script runs are
+# installed, that docker can reach the Docker daemon, that no image or
+# container already uses a name that the script creates, and that the
+# base image, if it is already here, is built for the daemon's CPU. If
+# a check fails, inspect what it names and fix it by hand before
+# running the script again.
+echo '15-docker-build-postgres-manual: initialize and start PostgreSQL by hand'
+die_if_not_available dirname ss sleep
 die_if_not_docker_available
 die_if_not_buildx_available
-CPU_ARCHITECTURE=$(uname -m)
-case $CPU_ARCHITECTURE in
-  x86_64) ARCH_SUFFIX=amd64; GOSU_SHA=bbc4136d03ab138b1ad66fa4fc051bafc6cc7ffae632b069a53657279a450de3;;
-  aarch64|arm64) CPU_ARCHITECTURE=aarch64; ARCH_SUFFIX=arm64; GOSU_SHA=c3805a85d17f4454c23d7059bcb97e1ec1af272b90126e79ed002342de08389b;;
-  *) die "Unsupported CPU architecture: $CPU_ARCHITECTURE (need x86_64 or aarch64).";;
-esac
-DAEMON_ARCH=$(docker_daemon_cpu_architecture)
-[[ $DAEMON_ARCH == "$ARCH_SUFFIX" ]] || die 'Use a local Linux daemon matching the host CPU.'
 die_if_docker_image_exists postgres-manual
-die_if_docker_container_exists postgres-manual-test
+die_if_docker_container_exists docker-basics-postgres-manual
+die_if_image_not_native almalinux:10-minimal
+
+# The Docker daemon builds the image, so its CPU decides which
+# repository RPM the image needs. postgres-manual/ has one for each
+# CPU that PGDG builds for.
+ARCH_SUFFIX=$(docker_daemon_cpu_architecture)
+[[ $ARCH_SUFFIX == amd64 || $ARCH_SUFFIX == arm64 ]] ||
+  die "The Docker daemon runs on $ARCH_SUFFIX; this lesson needs amd64 or arm64."
+
+# Publishing a port fails if a program on the host already listens on
+# it.
 LISTENERS=$(ss --tcp --listening --no-header 'sport = :5432')
-[[ -z $LISTENERS ]] || die 'Host port 5432 is occupied; inspect its owner without stopping it.'
+[[ -z $LISTENERS ]] ||
+  die 'Host port 5432 is in use. Find its owner with: ss --tcp --listening --processes'
 
-# Cleanup helpers check their failures because cleanup runs in a conditional.
-# Images are removed only when this run acquired their previously absent tag.
-remove_owned_image() {
-  local existing
-  existing=$(docker image ls --quiet "$1") || return $?
-  if [[ -n $existing ]]; then docker image rm "$1" || return $?; fi
-}
-# 1. Prepare downloads in an owned context; never modify repository fixtures.
-CONTEXT=$(mktemp --directory --tmpdir docker-basics-postgres-manual.XXXXXXXX)
-cleanup_add postgres-context rm -rf -- "$CONTEXT"
-cp -a postgres-manual/. "$CONTEXT/"
-mkdir -p "$CONTEXT/$ARCH_SUFFIX"
-# The bundled RPMs configure EL10. Refresh configuration only in the
-# temporary copy, preserving the standalone repository context. The RPM is
-# noarch, but each URL configures repositories for the chosen CPU.
-REPO_URL="https://download.postgresql.org/pub/repos/yum/reporpms/EL-10-$CPU_ARCHITECTURE/pgdg-redhat-repo-latest.noarch.rpm"
-echo "Downloading EL10 PGDG repository RPM: $REPO_URL"
-curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 \
-  "$REPO_URL" --output "$CONTEXT/$ARCH_SUFFIX/pgdg-redhat-repo-latest.noarch.rpm"
-GOSU="$CONTEXT/$ARCH_SUFFIX/gosu-$ARCH_SUFFIX"
-if [[ ! -f $GOSU ]]; then
-  curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 \
-    "https://github.com/tianon/gosu/releases/download/1.17/gosu-$ARCH_SUFFIX" --output "$GOSU"
-fi
-if [[ ! -f $GOSU.asc ]]; then
-  curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 \
-    "https://github.com/tianon/gosu/releases/download/1.17/gosu-$ARCH_SUFFIX.asc" --output "$GOSU.asc"
-fi
-# Pin the binary to the bundled 1.17 checksum, including fallback downloads.
-# Merely downloading .asc is not signature verification. For independent
-# upstream authentication use the key/fingerprint and GPG instructions at
-# https://github.com/tianon/gosu/blob/1.17/INSTALL.md in a private keyring.
-printf '%s  %s\n' "$GOSU_SHA" "$GOSU" | sha256sum --check
+# 1. Build the image
+# PGDG names each RPM by the CPU in the kernel's terms: x86_64 for
+# Docker's amd64, and aarch64 for arm64. Both are refreshed, so that
+# neither copy in the repository goes stale.
+PGDG_RPMS='https://download.postgresql.org/pub/repos/yum/reporpms'
+refresh_tracked_file "$PGDG_RPMS/EL-10-x86_64/pgdg-redhat-repo-latest.noarch.rpm" \
+  postgres-manual/amd64/pgdg-redhat-repo-latest.noarch.rpm
+refresh_tracked_file "$PGDG_RPMS/EL-10-aarch64/pgdg-redhat-repo-latest.noarch.rpm" \
+  postgres-manual/arm64/pgdg-redhat-repo-latest.noarch.rpm
 
-# 2. Build PGDG's PG19 package layout, without obsolete EL9 module commands.
+# Read postgres-manual/Dockerfile. --build-arg ARCH_SUFFIX chooses the
+# directory in the build context that COPY reads the RPM from
+# (lesson 08).
 pull_image_if_absent_and_keep almalinux:10-minimal
 die_if_image_not_native almalinux:10-minimal
-cleanup_add postgres-image remove_owned_image postgres-manual
-docker image build --tag postgres-manual --build-arg "ARCH_SUFFIX=$ARCH_SUFFIX" "$CONTEXT"
-echo 'PostgreSQL image built; CMD is a shell, no database server yet.'
+docker image build --tag postgres-manual \
+  --build-arg "ARCH_SUFFIX=$ARCH_SUFFIX" ./postgres-manual
+cleanup_add postgres-image docker image rm postgres-manual:latest
+echo 'To explore postgres-manual, run these in another terminal:'
+echo '  docker image history postgres-manual'
+echo "  docker image inspect --format '{{json .Config.Cmd}}' postgres-manual"
+read -r -p 'Press ENTER to continue...'
 
-# 3. Manually inspect, initialize and start the database in that shell image.
-# Only host loopback is published; do not open a firewall port. PostgreSQL
-# must listen on * inside the container for Docker forwarding to reach it.
-# These are disposable demonstration credentials, never real passwords.
+# 2. Start a container that runs a shell
+# CMD is bash, so the container runs a shell, and no database. A shell
+# exits as soon as its stdin closes, so --interactive keeps stdin
+# open, and --tty gives the shell a terminal. --detach leaves it
+# running in the background (lesson 02).
+#
+# --env POSTGRES_PASSWORD has no value, so Docker copies the value of
+# the variable on the host (lesson 07). The password then does not
+# appear on the command line. DOCKER_POSTGRES_DEBUG=1 makes the setup
+# scripts show each step that they take. They never show the password.
 export POSTGRES_PASSWORD='postgres-demo-only'
-CONTAINER_ID=$(docker container create --interactive --tty \
-  --name postgres-manual-test --publish 127.0.0.1:5432:5432 \
-  --env POSTGRES_PASSWORD --env DOCKER_POSTGRES_DEBUG=1 postgres-manual)
-cleanup_add postgres-container docker container rm --force "$CONTAINER_ID"
-docker container start "$CONTAINER_ID"
+cleanup_add postgres-container \
+  docker container rm --force docker-basics-postgres-manual
+docker container run --detach --interactive --tty \
+  --name docker-basics-postgres-manual \
+  --publish 127.0.0.1:5432:5432 \
+  --env POSTGRES_PASSWORD --env DOCKER_POSTGRES_DEBUG=1 \
+  postgres-manual
+
+# docker container top lists the processes in the container: only
+# bash runs (lesson 04).
+docker container top docker-basics-postgres-manual
+
+# docker container exec starts a second shell in the same container.
+# PS1 sets its prompt, and --norc stops bash from reading a startup
+# file that would set the prompt back.
 cat <<'INSTRUCTIONS'
-The container is running bash, not PostgreSQL. Inspect it in a shell:
+PostgreSQL is installed in the container, but PGDATA is not set, and
+there is no database. In the shell in the container, try these:
   postgres --version
   printf '%s\n' "${PGDATA:-not set until setup}"
+  ls /var/lib/pgsql/19
+  setup-postgres.sh --help
 Then type: exit 0
-We will invoke setup-postgres.sh manually with docker exec next.
-You may also set POSTGRES_PASSWORD inside the shell with export, or pass
---env POSTGRES_PASSWORD at creation. Use DOCKER_POSTGRES_DEBUG=1 to show
-initialization stages; debug output never prints the password. For example:
-  DOCKER_POSTGRES_DEBUG=1 /usr/local/bin/setup-postgres.sh
-or export DOCKER_POSTGRES_DEBUG=1 before manually invoking setup-postgres.sh.
 INSTRUCTIONS
 read -r -p 'Press ENTER to continue...'
-docker container exec --interactive --tty --env 'PS1=manual-postgres> ' "$CONTAINER_ID" /bin/bash --norc
+docker container exec --interactive --tty --env 'PS1=manual-postgres> ' \
+  docker-basics-postgres-manual /bin/bash --norc
 read -r -p 'Press ENTER to continue...'
-# bash mode initializes without leaving the server running. With stdin
-# closed its inspection shell exits immediately; interactive callers can
-# inspect the initialized files before starting the server themselves.
-docker container exec "$CONTAINER_ID" /usr/local/bin/setup-postgres.sh bash < /dev/null
-# pg_isready returns 2 for no response. Other statuses, including Docker
-# errors, are failures rather than proof that initialization stopped it.
-if docker container exec "$CONTAINER_ID" pg_isready --host=127.0.0.1 --timeout=1 --quiet; then
-  die 'Initialization unexpectedly left a PostgreSQL server running.'
-else
-  STATUS=$?
-  [[ $STATUS == 2 ]] || die "Post-initialization readiness check failed: $STATUS."
-fi
-echo 'Manual initialization finished; no server is running.'
-# Default/postgres mode starts the actual server; flags are passed as argv.
-# Detached exec lets this terminal perform the independent readiness check.
-docker container exec --detach "$CONTAINER_ID" /usr/local/bin/setup-postgres.sh postgres -c 'log_min_messages=warning'
-READY=0
-for ((ATTEMPT=1; ATTEMPT<=30; ATTEMPT++)); do
-  if docker container exec "$CONTAINER_ID" pg_isready --host=127.0.0.1 --timeout=1 --quiet; then
-    READY=1; break
-  else
-    STATUS=$?
-    [[ $STATUS == 1 || $STATUS == 2 ]] || die "PostgreSQL readiness command failed: $STATUS."
+
+# 3. Create the database cluster by hand
+# setup-postgres.sh bash runs initdb as the user postgres. The script
+# starts a temporary server only to set the password and create the
+# database, and stops it again. It then starts bash, which exits at
+# once because its stdin is /dev/null.
+PGDATA=/var/lib/pgsql/19/data
+docker container exec docker-basics-postgres-manual \
+  /usr/local/bin/setup-postgres.sh bash < /dev/null
+
+# PGDATA now holds a database cluster, owned by postgres. The
+# processes have not changed: no server is running.
+docker container exec docker-basics-postgres-manual ls -l "$PGDATA"
+docker container top docker-basics-postgres-manual
+read -r -p 'Press ENTER to continue...'
+
+# 4. Start the server by hand
+# --detach runs the command in the background, so exec returns at
+# once and the server keeps running in the container. Words after
+# postgres go to the server: -c sets a configuration parameter, here
+# to log only warnings and errors.
+docker container exec --detach docker-basics-postgres-manual \
+  /usr/local/bin/setup-postgres.sh postgres -c 'log_min_messages=warning'
+
+# Wait until the server accepts connections. pg_isready, a PostgreSQL
+# client, reports whether it does.
+for ((ATTEMPT = 1; ATTEMPT <= 30; ATTEMPT++)); do
+  if docker container exec docker-basics-postgres-manual \
+    pg_isready --host=127.0.0.1 --quiet; then
+    break
   fi
   sleep 1
 done
-[[ $READY == 1 ]] || die 'PostgreSQL readiness timed out (30 attempts, 1s timeout/delay).'
-# TCP plus password verifies authentication as well as the initialized DB.
-RESULT=$(docker container exec --env PGPASSWORD="$POSTGRES_PASSWORD" "$CONTAINER_ID" \
-  psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 --username=postgres \
-  --dbname=postgres --tuples-only --no-align --command 'SELECT current_user, current_database(), 6 * 7;')
-[[ $RESULT == 'postgres|postgres|42' ]] || die "Unexpected manual database result: $RESULT"
-echo "Verified manual PostgreSQL TCP query: $RESULT"
-cat <<'CLIENT'
-From a host with psql installed, use the published loopback port:
-  psql --host=127.0.0.1 --port=5432 --username=postgres --password
-The prompt asks for the demonstration password set above. For unattended
-local tests PGPASSWORD can be set in the environment, for example:
-  PGPASSWORD='postgres-demo-only' psql --host=127.0.0.1 --username=postgres
-Prefer a protected
-password file for real credentials (PostgreSQL libpq documentation).
-setup-postgres.sh also accepts postgres flags, --version, --describe-config,
-custom POSTGRES_USER/DB, PGDATA, POSTGRES_DIST_DIR, POSTGRES_INITDB_ARGS,
-POSTGRES_INITDB_WALDIR and POSTGRES_HOST_AUTH_METHOD. See its help.
-CLIENT
-read -r -p 'Press ENTER to continue...'
-# Stop the exec-started server explicitly before stopping PID1 (bash).
-docker container exec "$CONTAINER_ID" gosu postgres pg_ctl -D /var/lib/pgsql/19/data -m fast -w -t 30 stop
-docker container stop "$CONTAINER_ID"
+((ATTEMPT <= 30)) || die 'PostgreSQL did not accept connections within 30 seconds.'
 
-# Clean up: remove the container, the image and the temporary build
-# context. The base image and the build cache stay.
+# The server and its helper processes now run next to bash. bash runs
+# as root, and the server as the user postgres. top names users as
+# the host does, and shows only the number, 26 here, when the host
+# has no user with that ID.
+docker container top docker-basics-postgres-manual
+
+# psql, PostgreSQL's command line client, connects over TCP to
+# 127.0.0.1, so the server asks for the password, which PGPASSWORD
+# supplies.
+docker container exec --env "PGPASSWORD=$POSTGRES_PASSWORD" \
+  docker-basics-postgres-manual \
+  psql --no-psqlrc --host=127.0.0.1 --username=postgres --dbname=postgres \
+  --command 'SELECT current_user, current_database();'
+
+echo 'To explore the database, run these in another terminal:'
+echo '  docker container exec --interactive --tty docker-basics-postgres-manual \'
+echo '    psql --host=127.0.0.1 --username=postgres'
+echo 'or, with psql installed on the host, through the published port:'
+echo '  psql --host=127.0.0.1 --port=5432 --username=postgres'
+echo "The password is $POSTGRES_PASSWORD. Quit psql with \\q."
+echo 'Quit psql before you press ENTER: the server is stopped next.'
+read -r -p 'Press ENTER to continue...'
+
+# 5. Stop the server, then the container
+# docker container stop signals only PID 1, bash. pg_ctl stop asks the
+# server to shut down cleanly first: --mode=fast disconnects clients,
+# and --wait waits until the server has exited. pg_ctl must run as the
+# user who owns PGDATA. --user (short form: -u) runs the command as
+# postgres in place of the container's default user, root.
+docker container exec --user postgres docker-basics-postgres-manual \
+  pg_ctl --pgdata="$PGDATA" --mode=fast --wait stop
+docker container stop docker-basics-postgres-manual
+read -r -p 'Press ENTER to continue...'
+
+# 6. Clean up
+# Remove the container and the image. The base image,
+# almalinux:10-minimal, and the build cache stay.
 cleanup_now
-echo 'Lesson complete; owned container, images and temporary context removed.'
+print_refreshed_files
+echo 'Lesson complete; the container and the image are removed.'
+
+# If the lesson is killed with SIGKILL during a download, it can leave
+# pgdg-redhat-repo-latest.noarch.rpm.part behind in postgres-manual/amd64
+# or postgres-manual/arm64; delete it.
+# References:
+# https://www.postgresql.org/download/linux/redhat/
+# https://www.postgresql.org/docs/19/app-initdb.html
+# https://www.postgresql.org/docs/19/app-pg-ctl.html
+# https://man7.org/linux/man-pages/man1/setpriv.1.html
+# https://docs.docker.com/reference/cli/docker/container/exec/
+# https://docs.docker.com/reference/cli/docker/container/stop/

@@ -51,11 +51,16 @@ export POSTGRES_INITDB_ARGS=${POSTGRES_INITDB_ARGS:-}
 export POSTGRES_INITDB_WALDIR=${POSTGRES_INITDB_WALDIR:-}
 export POSTGRES_HOST_AUTH_METHOD=${POSTGRES_HOST_AUTH_METHOD:-scram-sha-256}
 mode=postgres
+# setpriv runs a command as the Linux user postgres, with its groups.
+# Like exec, it replaces itself with the command, so postgres receives
+# signals directly. It leaves HOME unchanged; the server and initdb do
+# not use it, and psql is run with --no-psqlrc.
+as_postgres=(setpriv --reuid=postgres --regid=postgres --init-groups)
 if [[ ${1:-} == bash || ${1:-} == postgres ]]; then mode=$1; shift; fi
 # Informational postgres flags need neither a password nor an initialized DB.
 for arg; do
   case $arg in --version|-V|--describe-config)
-    exec gosu postgres "$POSTGRES_DIST_DIR/bin/postgres" "$@";;
+    exec "${as_postgres[@]}" "$POSTGRES_DIST_DIR/bin/postgres" "$@";;
   esac
 done
 if [[ ! -v POSTGRES_PASSWORD ]]; then
@@ -64,7 +69,7 @@ if [[ ! -v POSTGRES_PASSWORD ]]; then
 fi
 [[ -n $POSTGRES_PASSWORD ]] || { echo 'POSTGRES_PASSWORD must not be empty.' >&2; exit 4; }
 export POSTGRES_PASSWORD
-command -v gosu >/dev/null
+command -v setpriv >/dev/null
 # Repair ownership even when the directory already exists. Preserve the
 # initialized cluster mode (0700 or initdb --allow-group-access 0750).
 # There are no host mounts here; mounted data needs suitable ownership.
@@ -76,9 +81,9 @@ for directory in "$PGDATA" "${POSTGRES_INITDB_WALDIR:-}"; do
 done
 if [[ ! -s $PGDATA/PG_VERSION ]]; then
   if [[ $mode == bash ]]; then
-    gosu postgres /usr/local/bin/initialize-postgres.sh
+    "${as_postgres[@]}" /usr/local/bin/initialize-postgres.sh
   else
-    gosu postgres /usr/local/bin/initialize-postgres.sh "$@"
+    "${as_postgres[@]}" /usr/local/bin/initialize-postgres.sh "$@"
   fi
 elif [[ ! -f $PGDATA/.docker-postgres-initialized ]]; then
   echo 'Database initialization is incomplete; inspect PGDATA before retrying.' >&2
@@ -90,4 +95,4 @@ if [[ $mode == bash ]]; then
   exec /bin/bash "$@"
 fi
 # exec makes postgres receive signals and preserves its real exit status.
-exec gosu postgres "$POSTGRES_DIST_DIR/bin/postgres" -D "$PGDATA" "$@"
+exec "${as_postgres[@]}" "$POSTGRES_DIST_DIR/bin/postgres" -D "$PGDATA" "$@"

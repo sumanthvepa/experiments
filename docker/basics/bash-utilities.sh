@@ -71,6 +71,13 @@
 #   die_container_failed name status
 #     Stop the script after an interactive docker container run
 #     returns a non-zero status, and explain what may have gone wrong.
+#   refresh_tracked_file url file
+#     Download the latest version of a file that is tracked in git,
+#     and replace the file if it has changed. If the download fails,
+#     warn and keep the tracked copy.
+#   print_refreshed_files
+#     List the files that refresh_tracked_file changed, which should
+#     be committed to git.
 #
 # cleanup_on_exit is a helper for cleanup_add and cleanup_cancel.
 # remove_pulled_image_if_unchanged is a helper for pull_image_if_absent
@@ -595,4 +602,69 @@ die_container_failed() {
     'For example, if the name is already in use by a container' \
     'that you no longer need, remove it with:' \
     "docker container rm --force $name"
+}
+
+# The files that refresh_tracked_file has changed in this run.
+REFRESHED_FILES=()
+
+# refresh_tracked_file: download the latest version of a file that the
+# repository tracks in git, such as a vendor's repository RPM, and
+# replace the file with it if it has changed. A lesson that is run
+# months later then builds with the current version, and git status
+# shows that the file should be committed. The script commits nothing.
+#
+# Usage: refresh_tracked_file url file
+#   url:  where the latest version is published.
+#   file: the tracked file, relative to the current directory.
+#
+# The download goes to file.part, which replaces the file only when the
+# download is complete and different. A failed or interrupted download
+# never leaves a broken file in place of the tracked one. If the
+# download fails, the tracked copy is used, with a warning: it is an
+# older version, but a working one. If there is no tracked copy, it
+# dies, so it exits the shell that it runs in.
+refresh_tracked_file() {
+  local url=${1:-} file=${2:-}
+  if [[ $# -ne 2 ]]; then
+    die 'Usage: refresh_tracked_file url file'
+  fi
+  die_if_not_available curl cmp mv rm
+  cleanup_add "refresh $file" rm --force -- "$file.part"
+  echo "Downloading $url"
+  if ! curl --fail --location --silent --show-error --connect-timeout 15 \
+    --max-time 120 "$url" --output "$file.part"; then
+    rm --force -- "$file.part"
+    cleanup_cancel "refresh $file"
+    [[ -f $file ]] || die "Could not download $url, and there is no $file."
+    echo "WARNING: Could not download $url. Using the tracked $file." >&2
+    return 0
+  fi
+  if cmp --silent -- "$file.part" "$file"; then
+    rm -- "$file.part"
+  else
+    mv -- "$file.part" "$file"
+    REFRESHED_FILES+=("$file")
+    echo "NOTE: $file has changed. Commit it to git."
+  fi
+  cleanup_cancel "refresh $file"
+}
+
+# print_refreshed_files: list the files that refresh_tracked_file
+# changed in this run. Lessons call it at the end, where the note is
+# not lost among the output of a build. It prints nothing if no file
+# changed.
+#
+# Usage: print_refreshed_files
+print_refreshed_files() {
+  local file
+  if [[ $# -ne 0 ]]; then
+    die 'Usage: print_refreshed_files'
+  fi
+  if [[ ${#REFRESHED_FILES[@]} -eq 0 ]]; then
+    return 0
+  fi
+  echo 'NOTE: These tracked files have changed. Commit them to git:'
+  for file in "${REFRESHED_FILES[@]}"; do
+    echo "  $file"
+  done
 }

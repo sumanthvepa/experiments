@@ -33,23 +33,26 @@
 # Use the almalinux:10-minimal image as the base image
 FROM almalinux:10-minimal
 
-# Require the caller to choose; never silently copy an amd64 executable.
+# ARCH_SUFFIX, amd64 or arm64, chooses the repository RPM for the CPU
+# of the image. The RPM sets up PGDG's repository for that CPU. There
+# is no default: the build fails unless the caller chooses.
 ARG ARCH_SUFFIX
 RUN test "$ARCH_SUFFIX" = amd64 || test "$ARCH_SUFFIX" = arm64
 
 # EL10 uses ordinary PostgreSQL packages, not EL8/9 module streams.
 # We choose PGDG's versioned PG19 packages and /usr/pgsql-19 paths.
-# The tutorial supplies a fresh EL10 repository RPM in a temporary context.
+# The lesson refreshes the repository RPMs before it builds the image.
+# util-linux provides setpriv, which runs a command as another user:
+# PostgreSQL refuses to run as root.
 COPY ${ARCH_SUFFIX}/pgdg-redhat-repo-latest.noarch.rpm /tmp/pgdg.rpm
-COPY ${ARCH_SUFFIX}/gosu-${ARCH_SUFFIX} /usr/local/bin/gosu
-RUN chmod 0755 /usr/local/bin/gosu \
-    && rpm -i /tmp/pgdg.rpm \
+RUN rpm -i /tmp/pgdg.rpm \
     && microdnf -y --disablerepo='pgdg*' --enablerepo=pgdg-common --enablerepo=pgdg19 install \
-         postgresql19-server tzdata vim zstd gzip xz procps-ng iproute \
+         postgresql19-server util-linux tzdata vim zstd gzip xz procps-ng iproute \
     && microdnf clean all \
     && rm /tmp/pgdg.rpm \
     && test -f /usr/share/zoneinfo/Asia/Kolkata \
-    && /usr/local/bin/gosu postgres /usr/pgsql-19/bin/postgres --version
+    && setpriv --reuid=postgres --regid=postgres --init-groups \
+         /usr/pgsql-19/bin/postgres --version
 
 COPY --chmod=0755 setup-postgres.sh initialize-postgres.sh /usr/local/bin/
 RUN mkdir -p /docker-entrypoint-initdb.d
