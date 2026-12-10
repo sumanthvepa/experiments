@@ -106,7 +106,8 @@ source ./bash-utilities.sh
 
 # Check the prerequisites: that the commands the script runs are
 # installed, that docker can reach the Docker daemon, that no image or
-# container already uses a name that the script creates, and that the
+# container already uses a name that the script creates, that the
+# Docker daemon runs on a CPU that the lesson supports, and that the
 # base image, if it is already here, is built for the daemon's CPU. If
 # a check fails, inspect what it names and fix it by hand before
 # running the script again.
@@ -114,16 +115,17 @@ echo '15-docker-build-postgres-manual: initialize and start PostgreSQL by hand'
 die_if_not_available dirname ss sleep
 die_if_not_docker_available
 die_if_not_buildx_available
+# The architecture for which the Docker container image should built.
+# This is taken from the architecture of the Docker daemon, instead of
+# the host, because the daemon may be remote and running on a
+# different architecture. The daemon's architecture determines the
+# architecture of the image that it can run. (Although docker buildx
+# can build images for other architectures, this lesson does not.)
+ARCH_SUFFIX=$(docker_daemon_cpu_architecture)
+die_if_arch_not_supported "$ARCH_SUFFIX"
 die_if_docker_image_exists postgres-manual
 die_if_docker_container_exists docker-basics-postgres-manual
 die_if_image_not_native almalinux:10-minimal
-
-# The Docker daemon builds the image, so its CPU decides which
-# repository RPM the image needs. postgres-manual/ has one for each
-# CPU that PGDG builds for.
-ARCH_SUFFIX=$(docker_daemon_cpu_architecture)
-[[ $ARCH_SUFFIX == amd64 || $ARCH_SUFFIX == arm64 ]] ||
-  die "The Docker daemon runs on $ARCH_SUFFIX; this lesson needs amd64 or arm64."
 
 # Publishing a port fails if a program on the host already listens on
 # it.

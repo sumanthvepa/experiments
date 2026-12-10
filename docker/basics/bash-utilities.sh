@@ -41,6 +41,9 @@
 #   docker_daemon_cpu_architecture
 #     Print the CPU architecture of the Docker daemon, for example
 #     amd64 or arm64.
+#   die_if_arch_not_supported architecture
+#     Exit the script with an error message unless the CPU
+#     architecture is amd64 or arm64.
 #   die_if_docker_image_exists name...
 #     Exit the script with an error message if any of the names is
 #     already used by an image.
@@ -213,6 +216,28 @@ docker_daemon_cpu_architecture() {
   fi
   docker version --format '{{.Server.Arch}}' ||
     die 'Could not read the CPU architecture of the Docker daemon.'
+}
+
+# die_if_arch_not_supported: exit the script with an error message
+# unless the CPU architecture is amd64 or arm64, the two that the
+# lessons support.
+#
+# Usage: die_if_arch_not_supported architecture
+#   architecture: a CPU architecture in Docker's names, as
+#                 docker_daemon_cpu_architecture prints it.
+#
+# Assign the output of docker_daemon_cpu_architecture to a variable,
+# and pass the variable. If it is passed as $(...) directly, a failure
+# of docker_daemon_cpu_architecture is hidden, and this function gets
+# an empty string. It uses die, so it exits the shell that it runs in.
+die_if_arch_not_supported() {
+  if [[ $# -ne 1 ]]; then
+    die 'Usage: die_if_arch_not_supported architecture'
+  fi
+  case $1 in
+    amd64|arm64) ;;
+    *) die "Unsupported CPU architecture: $1. The lesson needs amd64 or arm64.";;
+  esac
 }
 
 # die_if_docker_image_exists: exit the script with an error message if
