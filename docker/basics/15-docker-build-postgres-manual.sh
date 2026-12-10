@@ -245,6 +245,7 @@ docker container exec --env "PGPASSWORD=$POSTGRES_PASSWORD" \
   --command 'SELECT current_user, current_database();'
 
 echo 'To explore the database, run these in another terminal:'
+# shellcheck disable=SC1003
 echo '  docker container exec --interactive --tty docker-basics-postgres-manual \'
 echo '    psql --host=127.0.0.1 --username=postgres'
 echo 'or, with psql installed on the host, through the published port:'

@@ -2,6 +2,8 @@
   <dictionary name="project">
     <words>
       <w>PGDATA</w>
+      <w>Postgre</w>
+      <w>almalinux</w>
       <w>buildx</w>
       <w>pgdg</w>
       <w>postgre</w>
