@@ -1,5 +1,6 @@
+*issue251-lean-basics: Explore Lean
 issue250-android-hello: The canonical Android Hello World application
-*issue249-docker-basics: Update the basics tutorial
+[DONE]issue249-docker-basics: Update the basics tutorial
 [DONE]issue248-prompts: Update the prompts system to match the milestone42 standard
 [DONE]issue247-docker-basics: Fix error in 20-docker-build-website.sh 
 [DONE]issue246-python-starlette-middleware: Explore python starlette middleware
@@ -276,7 +277,7 @@ app deployment
 [DONE][issue052] cplusplus-userand: Explore the rand function in C/C++
 [DONE][issue051] java-basics: Java21 upgrade instructions
 [DONE][issue050] kotlin: Add empty gitignore file
-issue049-kotlin-basics:
+*issue049-kotlin-basics:
   Explore the basics of the kotlin programming language
 [DONE][issue048] kotlin-hello:
   Hello World in Kotlin
