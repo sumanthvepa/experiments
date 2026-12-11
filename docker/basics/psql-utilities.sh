@@ -44,7 +44,7 @@ psql_binary_path() {
     printf '%s\n' "$candidate"
     return 0
   fi
-  for candidate in /usr/bin/psql /usr/local/bin/psql /usr/pgsql-16/bin/psql /opt/homebrew/bin/psql; do
+  for candidate in /usr/bin/psql /usr/local/bin/psql /usr/pgsql-19/bin/psql /opt/homebrew/bin/psql; do
     if [[ -f $candidate && -x $candidate ]]; then
       printf '%s\n' "$candidate"
       return 0

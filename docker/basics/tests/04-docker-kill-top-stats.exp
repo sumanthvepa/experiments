@@ -1,0 +1,111 @@
+#!/usr/bin/expect -f
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+# 04-docker-kill-top-stats.exp: Check the kill, top and stats lesson
+#
+# Copyright (C) 2026 Sumanth Vepa.
+#
+# This program is free software: you can redistribute it and/or
+# modify it under the terms of the GNU General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see
+# <https://www.gnu.org/licenses/>.
+# -------------------------------------------------------------------
+
+# scenarios: normal interrupt conflict
+# time-limit: 900
+source [file join [file dirname [info script]] tutorial-test.tcl]
+
+# The lesson must not change its own directory.
+set basics [file dirname $env(TUTORIAL_TEST_TUTORIAL)]
+proc fixture_state {} {
+  global basics
+  return [host_command bash -c {
+    set -euo pipefail
+    cd "$1"
+    find . -maxdepth 1 ! -name '*-improvements.md' -printf '%P %m %u %g %y\n' | sort
+    sha256sum 04-docker-kill-top-stats.sh bash-utilities.sh
+  } bash $basics]
+}
+set fixtures_before [fixture_state]
+
+# Return the container's state as "Status ExitCode".
+proc container_state {} {
+  return [host_command docker container inspect \
+    --format {{{.State.Status}} {{.State.ExitCode}}} docker-basics-nginx]
+}
+
+switch -- [scenario] {
+  conflict {
+    # Guard the fixture names before creating anything.
+    set fixture "docker-basics-kill-fixture-[pid]"
+    if {[host_command docker image ls --quiet $fixture] ne ""} {
+      fail "Refusing conflict fixture: image name $fixture already exists."
+    }
+    if {[host_command docker container ls --all --quiet \
+        --filter {name=^/docker-basics-nginx$}] ne ""} {
+      fail {Refusing conflict fixture: container docker-basics-nginx already exists.}
+    }
+    host_command bash -c {
+      set -euo pipefail
+      printf 'FROM scratch\nLABEL test.owner="%s"\n' "$1" |
+        docker image build --tag "$1" -
+    } bash $fixture
+    cleanup_on_host docker image rm $fixture
+    set id [host_command docker container create --name docker-basics-nginx \
+      $fixture /sentinel]
+    cleanup_on_host docker container rm --force $id
+    set container_before [host_command docker container inspect $id]
+    start_tutorial
+    wait_for {Container names already in use: docker-basics-nginx.}
+    finish_tutorial 1
+    if {[host_command docker container inspect $id] ne $container_before} {
+      fail {conflicting container changed}
+    }
+    host_command docker container rm $id
+    cancel_cleanup_on_host
+    host_command docker image rm $fixture
+    cancel_cleanup_on_host
+  }
+  interrupt {
+    # Ctrl-C at the pause before stats must stop the lesson, and the
+    # EXIT trap must remove the running container.
+    start_tutorial
+    wait_for -time 600 {docker container stats will run until you press Ctrl-C.}
+    wait_for {Press ENTER to continue...}
+    if {[container_state] ne "running 0"} { fail {nginx is not running at the pause} }
+    press_ctrl_c
+    finish_tutorial 130
+  }
+  normal {
+    start_tutorial
+    wait_for -time 600 {Waiting for nginx to answer at http://}
+    # The lesson checks the logs for SIGHUP itself; check from the host
+    # too, while the container still runs.
+    wait_for {docker container stats will run until you press Ctrl-C.}
+    set logs [host_command bash -c {docker container logs docker-basics-nginx 2>&1}]
+    if {![string match {*SIGHUP*} $logs]} { fail {nginx logs show no SIGHUP} }
+    answer_pause {Press ENTER to continue...}
+    # A row with a CPU percentage shows that the stream is live. Press
+    # Ctrl-C only then, and check that the lesson carries on.
+    wait_for_regexp {docker-basics-nginx +[0-9]+\.[0-9]+%}
+    press_ctrl_c
+    wait_for {Killing the container...}
+    wait_for_regexp {\r\n137\r\n}
+    wait_for {Exited (137)}
+    wait_for_regexp {Cleaning up: docker container rm --force [0-9a-f]{64}}
+    wait_for {Lesson complete; the container is removed.}
+    finish_tutorial 0
+  }
+}
+if {[fixture_state] ne $fixtures_before} {
+  fail {tutorial directory, permissions or ownership changed}
+}

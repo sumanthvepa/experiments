@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 source [file join [file dirname [info script]] tutorial-test.tcl]
 set basics [file dirname $env(TUTORIAL_TEST_TUTORIAL)]
@@ -41,7 +42,6 @@ set base_before ""
 if {[host_command_succeeds docker image inspect almalinux:10-minimal]} {
   set base_before [host_command docker image inspect almalinux:10-minimal]
 }
-set native_arch [host_command docker version --format {{{.Server.Arch}}}]
 switch -- [scenario] {
   conflict {
     set fixture "docker-basics-postgres-test-fixture-[pid]"
@@ -60,7 +60,7 @@ switch -- [scenario] {
     cleanup_on_host docker image rm postgres-test
     set image_before [host_command docker image inspect postgres-test]
     start_terminal image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in image-conflict {Image name postgres-test already exists.}
+    wait_for -in image-conflict {Image names already in use: postgres-test.}
     finish_terminal image-conflict 1
     if {[host_command docker image inspect postgres-test] ne $image_before} { fail {Conflicting image changed.} }
     host_command docker image rm postgres-test
@@ -72,7 +72,7 @@ switch -- [scenario] {
     cleanup_on_host docker container rm --force $id
     set container_before [host_command docker container inspect $id]
     start_tutorial
-    wait_for {Container name postgres-test-test already exists.}
+    wait_for {Container names already in use: postgres-test-test.}
     finish_tutorial 1
     if {[host_command docker container inspect $id] ne $container_before} { fail {Conflicting container changed.} }
     host_command docker container rm $id
@@ -83,16 +83,15 @@ switch -- [scenario] {
   }
   interrupt {
     start_tutorial
-    answer_pause -time 1200 {Press ENTER to start PostgreSQL with a published host port...}
+    answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {Verified host PostgreSQL row: 1|test}
-    wait_for {Press ENTER to stop PostgreSQL and remove lesson resources...}
+    wait_for {Press ENTER to continue...}
     press_ctrl_c
     finish_tutorial 130
   }
   normal {
     start_tutorial
-    wait_for "Verified native base architecture: $native_arch"
-    answer_pause -time 1200 {Press ENTER to start PostgreSQL with a published host port...}
+    answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {PostgreSQL TCP readiness verified.}
     set endpoint [wait_for_regexp {Host PostgreSQL endpoint: 127\.0\.0\.1:([0-9]+)}]
     set port [lindex $endpoint 1]
@@ -100,7 +99,7 @@ switch -- [scenario] {
     wait_for {Test table created successfully.}
     wait_for {Data inserted successfully.}
     wait_for {Verified host PostgreSQL row: 1|test}
-    wait_for {Press ENTER to stop PostgreSQL and remove lesson resources...}
+    wait_for {Press ENTER to continue...}
     set id [host_command docker container inspect --format {{{.Id}}} postgres-test-test]
     # Verify the published address, password authentication and exact data
     # independently, through the host client and the taught exec command.
@@ -123,8 +122,8 @@ switch -- [scenario] {
     if {$result ne "1|test"} { fail "Unexpected docker exec SQL result: $result" }
     host_command docker container exec $id bash -c {
       test "$(cat /proc/1/comm)" = postgres &&
-      test "$(cat /var/lib/pgsql/16/data/PG_VERSION)" = 16 &&
-      test -f /var/lib/pgsql/16/data/.docker-postgres-initialized
+      test "$(cat /var/lib/pgsql/19/data/PG_VERSION)" = 19 &&
+      test -f /var/lib/pgsql/19/data/.docker-postgres-initialized
     }
     set logs [host_command bash -c {docker container logs "$1" 2>&1} bash $id]
     if {[string match {*postgres-demo-only*} $logs]} { fail {Debug leaked password.} }
@@ -133,7 +132,7 @@ switch -- [scenario] {
     }
     # The final prompt was consumed before the live assertions.
     type_line {}
-    wait_for {Lesson complete; owned PostgreSQL resources removed on exit.}
+    wait_for {Lesson complete; owned PostgreSQL resources removed.}
     finish_tutorial 0
   }
 }

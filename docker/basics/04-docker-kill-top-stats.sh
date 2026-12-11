@@ -28,13 +28,16 @@ set -euo pipefail
 
 # Use the same error and cleanup helpers as 03-docker-image-basics.sh.
 source "$(dirname "${BASH_SOURCE[0]}")/bash-utilities.sh"
+die_if_not_docker_available
+die_if_docker_container_exists docker-basics-nginx
 
 # The script uses curl on the host to find out when nginx is ready.
 # Check for it before creating anything.
-if ! command -v curl >/dev/null; then
-  die 'This script needs curl. Install it with the package manager' \
-    'of your Linux distribution.'
-fi
+die_if_not_available curl
+
+# The container runs the nginx image from Docker Hub. Keep it if you
+# already have it; if the lesson pulls it, remove it again at the end.
+pull_image_if_absent nginx
 
 # All the examples below use one nginx container, named
 # docker-basics-nginx.
@@ -74,8 +77,7 @@ fi
 # part way through. The command uses the id of the container, so it
 # can only remove the container that this run created. --force stops
 # the container first if it is still running. The end of the script
-# removes the container itself, to show how, and then cleanup_cancel
-# forgets the saved command.
+# runs the command with cleanup_now.
 cleanup_add nginx-container docker container rm --force \
   "$NGINX_CONTAINER_ID"
 
@@ -161,7 +163,7 @@ docker container top 'docker-basics-nginx'
 
 # The logs of the container show that nginx received the signal. If
 # they do not, the examples that follow would be misleading, so stop.
-# nginx writes its log to stderr, hence the 2>&1. See 10-docker-logs.sh
+# nginx writes its log to stderr, hence the 2>&1. See 13-docker-logs.sh
 # for more about docker container logs.
 if ! docker container logs 'docker-basics-nginx' 2>&1 |
   grep 'SIGHUP'; then
@@ -187,21 +189,18 @@ docker container stats --no-stream 'docker-basics-nginx'
 # Ctrl-C sends SIGINT to the script as well as to docker container
 # stats. Bash normally carries on when the command stops, but the
 # trap makes sure that the script is not stopped with it. The trap
-# runs the : command, which does nothing. Afterwards, restore the
+# runs the true command, which does nothing. Afterwards, restore the
 # cleanup helper's trap, which exits with status 130 on Ctrl-C.
-# stats may return 0 or 130 after Ctrl-C. Accept either, but stop on
-# other errors even though this command is exempt from set -e.
+# After Ctrl-C, stats may exit with 0, 130 or even 1: the client
+# sometimes reports its own closed connection to the daemon as an
+# error. So || true accepts any exit status. If something really went
+# wrong, docker container kill below stops the script, because it
+# needs the daemon and the container.
 echo 'docker container stats will run until you press Ctrl-C.'
-read -r -p 'Press ENTER to start it...'
-trap ':' SIGINT
-STATS_STATUS=0
-docker container stats 'docker-basics-nginx' || STATS_STATUS=$?
+read -r -p 'Press ENTER to continue...'
+trap 'true' SIGINT
+docker container stats 'docker-basics-nginx' || true
 trap 'exit 130' INT
-if [[ $STATS_STATUS -ne 0 && $STATS_STATUS -ne 130 ]]; then
-  echo 'ERROR: docker container stats failed with status' \
-    "$STATS_STATUS." >&2
-  exit "$STATS_STATUS"
-fi
 
 # docker container kill sends SIGKILL if --signal is not given.
 # SIGKILL cannot be handled or ignored, so nginx stops at once,
@@ -224,10 +223,9 @@ docker container wait 'docker-basics-nginx'
 # Exited (137).
 docker container ps --all --filter name='docker-basics-nginx'
 
-# The container has already stopped, so it can be removed without
-# stopping it first. docker container rm prints the name of the
-# container that it removed.
-echo 'Cleaning up...'
-docker container rm 'docker-basics-nginx'
-cleanup_cancel nginx-container
-echo '...cleanup completed.'
+# Clean up
+# Remove what the lesson created, newest first: the container, then
+# the nginx image if this run pulled it. An nginx image that was
+# already here is kept.
+cleanup_now
+echo 'Lesson complete; the container is removed.'

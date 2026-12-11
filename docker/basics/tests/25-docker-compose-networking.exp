@@ -75,7 +75,7 @@ proc begin_lesson {terminal} {
   set project [lindex $match 1]
   set match [wait_for_regexp -in $terminal {Compose file: (/tmp/docker-basics-compose25\.[A-Za-z0-9]+/compose.yaml)}]
   set file [lindex $match 1]
-  wait_for -in $terminal {Press ENTER to build and start the default-network example...}
+  wait_for -in $terminal {Press ENTER to continue...}
   return [list $project $file]
 }
 proc verify_live {project file phase} {
@@ -141,7 +141,7 @@ switch -- [scenario] {
         container {
           set target [host_command docker container create --name "${project}-backend-1" $fixture /sentinel]
           cleanup_on_host docker container rm --force $target
-          set message "Generated container ${project}-backend-1 already exists"
+          set message "Container names already in use: ${project}-backend-1."
         }
         volume {
           set target [host_command docker volume create --label "com.docker.compose.project=$project" "${project}_sentinel"]
@@ -173,10 +173,10 @@ switch -- [scenario] {
     wait_for -time 1800 {Verified default discovery: app requested frontend:80 and received the packaged page.}
     wait_for {Verified app localhost is its own namespace: no HTTP listener (curl status 7).}
     wait_for {Verified default network membership by container IDs.}
-    wait_for {Press ENTER to replace the default network with frontend/backend networks...}
+    wait_for {Press ENTER to continue...}
     verify_live $project $file default
     type_line {}
-    answer_pause {Press ENTER to observe the dependency health gate...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Observed health gate: backend starting; app has not started.}
     # Inspect during the actual gate, not merely after successful startup.
     host_command bash -c {
@@ -197,7 +197,7 @@ switch -- [scenario] {
       wait_for {Verified ready controls: app reaches frontend and backend by service name, and backend by IP.}
       wait_for {Verified isolation: frontend cannot resolve backend or reach its known IP; app still can.}
       wait_for {Verified topology by IDs: app joins both networks; only frontend publishes HTTP.}
-      wait_for {Press ENTER to remove this networking project...}
+      wait_for {Press ENTER to continue...}
       verify_live $project $file topology
       type_line {}
       wait_for {Compose networking complete; owned containers, networks, image and temporary files removed.}

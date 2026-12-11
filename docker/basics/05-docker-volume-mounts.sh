@@ -27,6 +27,13 @@ set -euo pipefail
 
 # Use the same error and cleanup helpers as 03-docker-image-basics.sh.
 source "$(dirname "${BASH_SOURCE[0]}")/bash-utilities.sh"
+die_if_not_docker_available
+die_if_docker_container_exists docker-basics-volume-writer \
+  docker-basics-volume-reader
+
+# The containers run almalinux:10-minimal. The lesson pulls it if it
+# is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 
 # Volume mounts
 
@@ -44,7 +51,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/bash-utilities.sh"
 #
 # Usage: create_demo_volume name
 #   name: the name of the volume. It is also the key of the cleanup
-#         command, for cleanup_cancel.
+#         command.
 #
 # The examples need new, empty volumes. docker volume create does not
 # fail if a volume with the name already exists. It just prints the
@@ -58,8 +65,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/bash-utilities.sh"
 # The saved cleanup command attempts to remove the volume if the
 # script stops part way through. A surviving container can keep the
 # volume in use, so this can fail. See the recovery commands below.
-# The end of the script removes the volumes itself, to show how,
-# and then cleanup_cancel forgets the saved commands.
+# The end of the script runs the saved commands with cleanup_now.
 create_demo_volume() {
   local name=$1
   if docker volume inspect "$name" >/dev/null 2>&1; then
@@ -108,7 +114,7 @@ echo 'Now write some test data to the mounted volume:'
 echo '    cd /test/'
 echo "    echo 'Test data' > ./test.txt"
 echo '    exit 0'
-read -r -p 'Press ENTER to start the container...'
+read -r -p 'Press ENTER to continue...'
 
 # The shell exits with the status of the last command typed in it,
 # unless exit is given a number. docker container run then exits with
@@ -149,7 +155,7 @@ echo '    cat /test/test.txt'
 echo 'from inside the container. Notice that the data is still present.'
 echo 'Then leave the container with:'
 echo '    exit 0'
-read -r -p 'Press ENTER to start the container...'
+read -r -p 'Press ENTER to continue...'
 
 # Stop on every non-zero status, as above.
 SHELL_STATUS=0
@@ -368,9 +374,9 @@ docker volume ls
 # not run it, because it would remove volumes that it did not create.
 
 # If the script is interrupted while a container is running, the
-# container may survive and keep its volume in use. The exit trap
-# attempts volume cleanup, but it does not remove containers. A
-# forced kill (SIGKILL) cannot run the exit trap at all.
+# container may survive and keep its volume and image in use. The
+# exit trap attempts volume and image cleanup, but it does not remove
+# containers. A forced kill (SIGKILL) cannot run the exit trap at all.
 #
 # To recover, first list and inspect any surviving containers:
 #   docker container ls --all --filter 'name=^docker-basics-volume-'
@@ -385,15 +391,12 @@ docker volume ls
 # Inspect an existing container before removing it, because a name
 # conflict may involve a container from another run.
 
-# You can remove a volume using docker volume rm. Note that you
-# cannot remove a volume that is in use by a container, even a
-# stopped one. All the containers above have been removed, so the
+# Clean up
+# Remove the three volumes, newest first, with docker volume rm. Note
+# that you cannot remove a volume that is in use by a container, even
+# a stopped one. All the containers above have been removed, so the
 # volumes are no longer in use. docker volume rm prints the name of
-# each volume that it removed.
-echo 'Cleaning up...'
-docker volume rm 'docker-basics-test-volume' \
-  'docker-basics-copy-volume' 'docker-basics-nocopy-volume'
-cleanup_cancel 'docker-basics-test-volume'
-cleanup_cancel 'docker-basics-copy-volume'
-cleanup_cancel 'docker-basics-nocopy-volume'
-echo '...cleanup completed.'
+# each volume that it removed. The base image, almalinux:10-minimal,
+# is kept.
+cleanup_now
+echo 'Lesson complete; the volumes are removed.'

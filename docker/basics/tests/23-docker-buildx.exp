@@ -131,7 +131,7 @@ switch -- [scenario] {
       cleanup_on_host docker image rm $name
       set before [host_command docker image inspect $name]
       start_terminal "$name-image" bash -- $env(TUTORIAL_TEST_TUTORIAL)
-      wait_for -in "$name-image" "Image name $name already exists."
+      wait_for -in "$name-image" "Image names already in use: $name:latest."
       finish_terminal "$name-image" 1
       if {[host_command docker image inspect $name] ne $before} { fail "Conflicting image changed." }
       host_command docker image rm $name
@@ -141,7 +141,7 @@ switch -- [scenario] {
       cleanup_on_host docker container rm --force $id
       set before [host_command docker container inspect $id]
       start_terminal "$name-container" bash -- $env(TUTORIAL_TEST_TUTORIAL)
-      wait_for -in "$name-container" "Container name $name already exists."
+      wait_for -in "$name-container" "Container names already in use: $name."
       finish_terminal "$name-container" 1
       if {[host_command docker container inspect $id] ne $before} { fail "Conflicting container changed." }
       host_command docker container rm $id
@@ -159,14 +159,14 @@ switch -- [scenario] {
     set scratch [lindex $match 1]
     set match [wait_for_regexp -time 900 {Builder ready: ([a-z0-9-]+) \(docker-container\)}]
     set builder [lindex $match 1]
-    answer_pause {Press ENTER to build and load one native-platform image...}
+    answer_pause {Press ENTER to continue...}
     wait_for -time 900 "Verified runtime sample-buildx-native: buildx-demo:$native_uname (exit 0)"
     wait_for "Verified native loaded platform: linux/$native_arch"
-    answer_pause {Press ENTER to export and inspect both target platforms...}
+    answer_pause {Press ENTER to continue...}
     wait_for -time 900 {Verified OCI platform linux/arm64:}
     wait_for {Verified OCI platform linux/amd64:}
     wait_for "Verified two-platform OCI artifact: $scratch/multi-platform.tar"
-    wait_for {Press ENTER to check foreign runtime support without installing emulation...}
+    wait_for {Press ENTER to continue...}
     verify_outputs $scratch $builder
     if {[scenario] eq "interrupt"} {
       press_ctrl_c
@@ -176,7 +176,7 @@ switch -- [scenario] {
       # The host has working emulation; require an actual foreign run here.
       set foreign_uname [expr {$native_arch eq "arm64" ? "x86_64" : "aarch64"}]
       wait_for -time 900 "Verified runtime sample-buildx-foreign: buildx-demo:$foreign_uname (exit 0)"
-      answer_pause {Press ENTER to remove the Buildx examples and archive...}
+      answer_pause {Press ENTER to continue...}
       wait_for {Buildx lesson complete; original builder selection preserved and owned resources removed.}
       finish_tutorial 0
     }

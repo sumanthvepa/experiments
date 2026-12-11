@@ -32,15 +32,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # Use the same error and cleanup helpers as 05-docker-volume-mounts.sh.
 source ./bash-utilities.sh
+die_if_not_docker_available
+die_if_docker_container_exists docker-basics-bind-mount \
+  docker-basics-bind-readonly
 
 # The script uses cmp on the host to check that created-on-host.txt
 # holds its original contents. cmp is not part of coreutils. It is
 # usually in the diffutils package. Check for it before creating
 # anything, so that a missing cmp is not reported as a changed file.
-if ! command -v cmp >/dev/null; then
-  die 'This script needs cmp, usually in the diffutils package.' \
-    'Install it with the package manager of your Linux distribution.'
-fi
+die_if_not_available cmp
+
+# The containers run almalinux:10-minimal. The lesson pulls it if it
+# is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 
 # Bind mounts
 
@@ -173,8 +177,7 @@ restore_bind_test() {
 
 # Save the cleanup before the first container starts, so that
 # ./bind-test is put back even if the script stops part way. The end
-# of the script cleans up itself, and then cleanup_cancel forgets the
-# saved command.
+# of the script runs the saved command with cleanup_now.
 cleanup_add bind-test restore_bind_test
 
 # die_container_failed, from bash-utilities.sh, stops the script
@@ -264,7 +267,7 @@ echo 'Back in the container, see the changes:'
 echo '    cat /mnt/created-on-host.txt /mnt/created-in-container.txt'
 echo 'Then leave the container with:'
 echo '    exit 0'
-read -r -p 'Press ENTER to start the container...'
+read -r -p 'Press ENTER to continue...'
 
 # Stop on every non-zero status. See 05-docker-volume-mounts.sh for
 # why to leave with exit 0, and why || saves the status.
@@ -439,7 +442,7 @@ echo '"Read-only file system":'
 echo '    touch /test/readonly-test.txt'
 echo 'Then leave the container with:'
 echo '    exit 0'
-read -r -p 'Press ENTER to start the container...'
+read -r -p 'Press ENTER to continue...'
 
 # Stop on every non-zero status, as above. The touch fails, so leave
 # with exit 0, and not plain exit.
@@ -549,9 +552,10 @@ docker container run --rm \
 # Recovering from an interrupted run
 
 # If the script is interrupted while a container is running, the
-# container may survive. The exit trap restores ./bind-test and
-# removes ./bind-missing, but it does not remove containers. A forced
-# kill (SIGKILL) cannot run the exit trap at all.
+# container may survive and keep its image in use. The exit trap
+# restores ./bind-test, removes ./bind-missing and attempts image
+# cleanup, but it does not remove containers. A forced kill (SIGKILL)
+# cannot run the exit trap at all.
 #
 # To recover, first list and inspect any surviving containers:
 #   docker container ls --all --filter 'name=^docker-basics-bind-'
@@ -571,9 +575,8 @@ docker container run --rm \
 
 # Clean up
 
-# Put ./bind-test back as it was, and forget the saved cleanup
-# command.
-echo 'Cleaning up...'
-restore_bind_test
-cleanup_cancel bind-test
-echo '...cleanup completed.'
+# Put ./bind-test back as it was: remove the files that the examples
+# created, and write the original line back into created-on-host.txt.
+# The base image, almalinux:10-minimal, is kept.
+cleanup_now
+echo 'Lesson complete; ./bind-test is back as it was.'

@@ -32,6 +32,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # die, cleanup_add and cleanup_cancel come from bash-utilities.sh.
 source ./bash-utilities.sh
+die_if_not_docker_available
+# The examples below use docker image build --progress=plain. Only
+# BuildKit has that option, and docker image build uses BuildKit when
+# the Buildx plugin is installed.
+die_if_not_buildx_available
 
 # query_tcp_port, open_tcp_port and close_tcp_port come from
 # firewall-utilities.sh. See 02-docker-container-basics.sh.
@@ -40,28 +45,18 @@ source ./firewall-utilities.sh
 # The script uses curl on the host to find out when nginx is ready,
 # and to check the page that it serves. Check for it before creating
 # anything.
-if ! command -v curl >/dev/null; then
-  die 'This script needs curl. Install it with the package manager' \
-    'of your Linux distribution.'
-fi
+die_if_not_available curl
 
 # The script builds images with these names. Building gives the new
 # image the name, and takes it away from any image that already has
 # it. Check for them before building, so that an existing image keeps
 # its name. 02-docker-container-basics.sh and 03-docker-image-basics.sh
 # also build an image named docker-basics-ping, and remove it when they
-# finish. See 03-docker-image-basics.sh for why the output of ls is
-# saved in a variable before it is tested.
-for IMAGE_NAME in docker-basics-ping docker-basics-context \
-  docker-basics-arg docker-basics-nginx; do
-  EXISTING_IMAGE_IDS=$(docker image ls --quiet "$IMAGE_NAME")
-  if [[ -n $EXISTING_IMAGE_IDS ]]; then
-    die "An image named $IMAGE_NAME already exists. Stopping. If it is" \
-      'left over from an earlier run of this script, list the images' \
-      "with docker image ls $IMAGE_NAME and remove each one with" \
-      "docker image rm $IMAGE_NAME:TAG"
-  fi
-done
+# finish. The container names are checked too.
+die_if_docker_image_exists docker-basics-ping docker-basics-context \
+  docker-basics-arg docker-basics-nginx
+die_if_docker_container_exists docker-basics-build-ping \
+  docker-basics-build-nginx
 
 # The last example bind mounts ./hello-world-nginx into an nginx
 # container. If Docker uses SELinux, nginx in the container cannot
@@ -128,9 +123,9 @@ fi
 # then left without a name, and is called dangling. So the examples
 # below give each build a name of its own.
 #
-# The build downloads the base image, almalinux:10-minimal, if it is
-# not already on this machine. It is kept when the script ends, as in
-# 07-docker-envvars.sh.
+# All the images in this lesson are built FROM almalinux:10-minimal.
+# The lesson pulls it if it is not here yet, and always keeps it.
+pull_image_if_absent_and_keep almalinux:10-minimal
 echo 'Building docker-basics-ping from ./docker-basics-ping:'
 docker image build --tag docker-basics-ping ./docker-basics-ping
 cleanup_add ping-image docker image rm 'docker-basics-ping:latest'
@@ -813,16 +808,7 @@ else
   stop_nginx_container
 fi
 
-# Close port 9000 on the firewall of the host, only if it was not
-# accessible before the script was run, and forget the saved cleanup
-# command.
-if [[ $PORT_IS_ALREADY_ACCESSIBLE == 'no' ]]; then
-  close_tcp_port 9000
-  cleanup_cancel firewall-port
-fi
-
-# Finally we remove the custom image, and forget the saved cleanup
-# command. The base image, almalinux:10-minimal, is kept. The build
-# cache is kept too.
-docker image rm 'docker-basics-nginx:latest'
-cleanup_cancel nginx-image
+# Clean up: close port 9000 on the firewall of the host, if the lesson
+# opened it, then remove the custom image. The base image,
+# almalinux:10-minimal, and the build cache are kept.
+cleanup_now

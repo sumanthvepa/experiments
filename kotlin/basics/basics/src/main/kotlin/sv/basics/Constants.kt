@@ -4,7 +4,7 @@
 /* -------------------------------------------------------------------
  * Constants.kt: Explore constants in Kotlin.
  *
- * Copyright (C) 2024-25 Sumanth Vepa.
+ * Copyright (C) 2024-26 Sumanth Vepa.
  *
  * This program is free software: you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
@@ -26,20 +26,24 @@ package sv.basics
 // Kotlin supports Unicode characters in identifiers. See the use
 // of the reduced Planck's constant symbol (ℏ) below.
 
-// There are two types of constants in Kotlin  compile time constants
-// and runtime constants.
+// A const val is a compile-time constant. A val can also hold a value
+// calculated at run time.
 
 // A compile time constant is one whose value
 // is fully determined at compile time. This is indicated with
 // 'const val'.
 
-// For example reduced plank constant's value fully known at compile
+// For example, the reduced Planck constant's value is known at compile
 // time, so we can declare it as a const val.
+
+// Because const val values are inlined at compile time, they can only
+// be declared at the top level, in an object, or in a companion
+// object (not inside functions), can only hold primitive types or
+// String, and cannot use function calls or custom getters.
 
 // Note that we are suppressing the warnings from IntelliJ IDEA for
 // non-ASCII characters  and the use of 'non-letter' characters in
 // top-level property names.
-
 @Suppress("NonAsciiCharacters", "ObjectPropertyName")
 const val ℏ = 1.0545718e-34 // Reduced Planck's constant in J.s
 
@@ -50,27 +54,18 @@ const val REDUCED_PLANCK_CONSTANT = 1.0545718e-34
  * Explore constants in Kotlin
  */
 fun exploreConstants() {
-  println("exploring constants...")
+  println("Exploring constants...")
 
   // Print a const val value.
   println("Reduced Planck's constant (ℏ) = $ℏ")
-  println("REDUCED_PLANK_CONSTANT = $REDUCED_PLANCK_CONSTANT")
+  println("REDUCED_PLANCK_CONSTANT = $REDUCED_PLANCK_CONSTANT")
 
-  // A dummy function that does not actually get user input. Used to
-  // demonstrate the concept of a runtime constant.
-  fun dummyReadLine(): String {
-    return "dummy input"
-  }
+  // Simulate input so the example runs without waiting for the console.
+  fun dummyReadLine(): String = "dummy input"
 
-  // A runtime constant is indicated with just val. It
-  // indicates a value that can be assigned to just once.
-  // In this sense it is very similar to Java's final
-  // keyword.
-  // val input = readLine() ?: "default value" // This line would read user input
-                                               // from the console, but we are
-                                               // simulating it with a dummy
-                                               // function to avoid blocking
-                                               // the program.
+  // A local val can be initialized from a function call. For real input,
+  // readlnOrNull() returns null at the end of input.
+  // val input = readlnOrNull() ?: "default value"
   val input = dummyReadLine()
   println("The value is $input")
 

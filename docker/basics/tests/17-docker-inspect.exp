@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 # Covers all examples, including interruption with a live network endpoint.
 # No streaming command deliberately continues on Ctrl-C; no continue scenario.
@@ -74,7 +75,6 @@ proc check_live_network {} {
     test "$(docker network inspect "$network_id")" = "$before"
   }
 }
-set native_arch [host_command docker version --format {{{.Server.Arch}}}]
 switch -- [scenario] {
   conflict {
     set fixture "docker-basics-inspect-fixture-[pid]"
@@ -98,7 +98,7 @@ switch -- [scenario] {
     cleanup_on_host docker image rm docker-basics-nginx:latest
     set before [host_command docker image inspect docker-basics-nginx:latest]
     start_terminal image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in image-conflict {Image name docker-basics-nginx already exists.}
+    wait_for -in image-conflict {Image names already in use: docker-basics-nginx:latest.}
     finish_terminal image-conflict 1
     if {[host_command docker image inspect docker-basics-nginx:latest] ne $before} {
       fail {Conflicting image configuration/state changed.}
@@ -116,7 +116,7 @@ switch -- [scenario] {
       cleanup_on_host docker container rm --force $id
       set before [host_command docker container inspect $id]
       start_terminal "container-$name" bash -- $env(TUTORIAL_TEST_TUTORIAL)
-      wait_for -in "container-$name" "Container name $name already exists."
+      wait_for -in "container-$name" "Container names already in use: $name."
       finish_terminal "container-$name" 1
       if {[host_command docker container inspect $id] ne $before} {
         fail "Conflicting container $name configuration/state changed."
@@ -155,31 +155,30 @@ switch -- [scenario] {
   }
   interrupt {
     start_tutorial
-    answer_pause -time 1200 {Press ENTER to start nginx and inspect its runtime state...}
+    answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {Verified nginx HTTP readiness: HTTP/1.1 200 OK}
-    wait_for {Press ENTER to stop nginx and compare its runtime state...}
+    wait_for {Press ENTER to continue...}
     # Interrupt only after running nginx and successful HTTP readiness.
     press_ctrl_c
     finish_tutorial 130
     # Also exercise reverse dependency cleanup while the demo network is in use.
     start_terminal network-interrupt bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    answer_pause -in network-interrupt -time 1200 {Press ENTER to start nginx and inspect its runtime state...}
-    answer_pause -in network-interrupt {Press ENTER to stop nginx and compare its runtime state...}
-    answer_pause -in network-interrupt {Press ENTER to create a network and inspect its metadata...}
+    answer_pause -in network-interrupt -time 1200 {Press ENTER to continue...}
+    answer_pause -in network-interrupt {Press ENTER to continue...}
+    answer_pause -in network-interrupt {Press ENTER to continue...}
     wait_for -in network-interrupt {Verified live endpoint membership in both network and container inspection.}
-    wait_for -in network-interrupt {Press ENTER to remove the inspection examples...}
+    wait_for -in network-interrupt {Press ENTER to continue...}
     check_live_network
     press_ctrl_c -in network-interrupt
     finish_terminal network-interrupt 130
   }
   normal {
     start_tutorial
-    wait_for -time 1200 "Verified native base architecture: $native_arch"
     wait_for -time 1200 {Verified image command, exposed port, stop signal and description label.}
-    answer_pause {Press ENTER to start nginx and inspect its runtime state...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Verified nginx HTTP readiness: HTTP/1.1 200 OK}
     wait_for {Verified container-only label; image configuration is unchanged.}
-    wait_for {Press ENTER to stop nginx and compare its runtime state...}
+    wait_for {Press ENTER to continue...}
     set id [host_command docker container inspect --format {{{.Id}}} nginx-test-container]
     set image [host_command docker image inspect --format {{{.Id}}} docker-basics-nginx]
     host_command bash -c {
@@ -196,7 +195,7 @@ switch -- [scenario] {
     type_line {}
     wait_for {Verified stopped state; image ID and configuration still describe the same image.}
     wait_for {Verified --type disambiguation and explicit subcommand selection.}
-    wait_for {Press ENTER to create a network and inspect its metadata...}
+    wait_for {Press ENTER to continue...}
     host_command bash -c {
       set -euo pipefail
       docker container inspect "$1" | jq -e '
@@ -211,10 +210,9 @@ switch -- [scenario] {
     type_line {}
     wait_for {Verified local bridge configuration and initially empty membership.}
     wait_for {Verified live endpoint membership in both network and container inspection.}
-    wait_for {Press ENTER to remove the inspection examples...}
+    wait_for {Press ENTER to continue...}
     check_live_network
     type_line {}
-    wait_for {Verified endpoints removed before owned network removal.}
     wait_for {Lesson complete; owned inspection resources removed.}
     finish_tutorial 0
   }

@@ -37,9 +37,8 @@ echo '24-docker-compose-basics: configure and operate one HTTP application'
 # Tested on Fedora/aarch64 rootful Docker/classic overlay2. Other OS/CPU,
 # rootless, userns-remap and SELinux-enabled daemons remain untested.
 (( BASH_VERSINFO[0] >= 4 )) || die 'This lesson needs Bash 4 or later.'
-for TOOL in docker python3 jq curl cmp mktemp rm dirname sleep cat; do
-  command -v "$TOOL" >/dev/null || die "This lesson needs $TOOL before setup."
-done
+die_if_not_available python3 jq curl cmp mktemp rm dirname sleep cat touch
+die_if_not_docker_available
 COMPOSE_VERSION=$(docker compose version --short)
 if [[ $COMPOSE_VERSION =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
   (( BASH_REMATCH[1] > 2 || (BASH_REMATCH[1] == 2 && (BASH_REMATCH[2] > 32 || (BASH_REMATCH[2] == 32 && BASH_REMATCH[3] >= 2))) )) || die 'Install Compose plugin 2.32.2+ before this lesson.'
@@ -47,16 +46,11 @@ else
   die "Cannot identify Compose plugin version: $COMPOSE_VERSION"
 fi
 printf 'Compose plugin version: %s (minimum 2.32.2).\n' "$COMPOSE_VERSION"
-docker info >/dev/null
-docker buildx version >/dev/null
-DAEMON_OS=$(docker version --format '{{.Server.Os}}')
-[[ $DAEMON_OS == linux ]] || die 'This lesson needs a Linux Docker daemon.'
-NATIVE_ARCH=$(docker version --format '{{.Server.Arch}}')
+die_if_not_buildx_available
 BASE=almalinux:10-minimal
 EXISTING=$(docker image ls --quiet "$BASE")
 if [[ -n $EXISTING ]]; then
-  BASE_ARCH=$(docker image inspect --format '{{.Architecture}}' "$BASE")
-  [[ $BASE_ARCH == "$NATIVE_ARCH" ]] || die "Base architecture $BASE_ARCH differs from daemon $NATIVE_ARCH."
+  die_if_image_not_native "$BASE"
 fi
 PORT=8084
 if ! python3 - "$PORT" <<'PYPORT'
@@ -86,7 +80,7 @@ ENV_FILE="$SCRATCH/interpolation.env"
 # lesson process; the reader's shell and configuration files are unchanged.
 unset COMPOSE24_MESSAGE COMPOSE24_UNUSED
 # The directory is private (mktemp's 0700); make its env file private too.
-(umask 077; : > "$ENV_FILE")
+(umask 077; touch "$ENV_FILE")
 printf 'Compose project: %s\nCompose file: %s\n' "$PROJECT" "$FILE"
 
 # Every project command uses precisely this file/project, including cleanup.
@@ -123,8 +117,7 @@ assert_empty_project() {
   else
     [[ -z $IMAGE_ID ]] || { echo 'ERROR: Built image disappeared before setup.' >&2; return 1; }
   fi
-  ids=$(docker container ls --all --quiet --filter "name=^/$PROJECT-web-1$") || return $?
-  [[ -z $ids ]] || { echo 'ERROR: Generated service container name already exists; inspect it first.' >&2; return 1; }
+  die_if_docker_container_exists "$PROJECT-web-1"
   ids=$(docker network ls --quiet --filter "name=^${PROJECT}_default$") || return $?
   [[ -z $ids ]] || { echo 'ERROR: Generated default network name already exists; inspect it first.' >&2; return 1; }
 }
@@ -296,7 +289,7 @@ CONFIG=$(COMPOSE24_MESSAGE='Shell override' compose config --format json)
 printf '%s\n' "$CONFIG"
 jq -e '.services.web.environment == {"LESSON": "Shell override"}' <<<"$CONFIG" >/dev/null
 echo 'Verified default < env file < shell precedence; service commands now use the file value.'
-read -r -p 'Press ENTER to build and start this Compose project...'
+read -r -p 'Press ENTER to continue...'
 assert_empty_project
 # BuildKit resolves the native FROM into its cache. We do not explicitly
 # pull/tag the shared base; existing base tags are checked and left alone.
@@ -306,8 +299,7 @@ assert_empty_project
 cleanup_add compose-image remove_image
 compose build web
 IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$IMAGE")
-BUILT_ARCH=$(docker image inspect --format '{{.Architecture}}' "$IMAGE")
-[[ $BUILT_ARCH == "$NATIVE_ARCH" ]] || die "Built architecture $BUILT_ARCH differs from daemon $NATIVE_ARCH."
+die_if_image_not_native "$IMAGE"
 cleanup_add compose-project cleanup_project
 # A build can take time. Recheck runtime names/project membership and the
 # recorded built-image ID/owner immediately before up, without reusing any
@@ -387,7 +379,7 @@ ONEOFFS=$(docker container ls --all --quiet --filter "label=com.docker.compose.p
 [[ -z $ONEOFFS ]] || die 'Disposable run container was not removed.'
 echo 'Verified exec retained its marker; run --rm used a separate container and removed it.'
 printf 'Inspect http://127.0.0.1:%s/ on this host.\n' "$PORT"
-read -r -p 'Press ENTER to compare stop, start and down...'
+read -r -p 'Press ENTER to continue...'
 
 # 3. stop halts the service but retains its container and default network.
 verify_project
@@ -404,7 +396,7 @@ SAME_ID=$(compose ps --all --quiet web)
 compose exec -T web test -e /tmp/exec-marker
 verify_http
 echo 'Observed start: same container and marker retained; HTTP service ready again.'
-read -r -p 'Press ENTER to remove this Compose project...'
+read -r -p 'Press ENTER to continue...'
 
 # down removes service containers/default network, but not the built image.
 # No volumes are used here. Normally named/anonymous volumes remain; down
@@ -422,19 +414,12 @@ REMAINING=$(docker network ls --quiet --filter "label=com.docker.compose.project
 RETAINED_ID=$(docker image inspect --format '{{.Id}}' "$IMAGE")
 [[ $RETAINED_ID == "$IMAGE_ID" ]] || die 'down changed the built image.'
 echo 'Observed down: service/run containers and default network removed; built image retained.'
-remove_image
-cleanup_cancel compose-image
-rm --recursive --force -- "$SCRATCH"
-cleanup_cancel compose-files
+
+# Clean up
+# Remove the rest of what the lesson created, newest first: the built
+# image, then the temporary files. Build cache may remain.
+cleanup_now
 echo 'Compose lesson complete; owned project, image and temporary files removed.'
-# SIGKILL cannot run traps. Use the printed project/file and inspect labels,
-# IDs and network membership before recovering confirmed owned leftovers:
-# docker container ls --all --filter label=com.docker.compose.project=PROJECT
-# docker network ls --filter label=com.docker.compose.project=PROJECT
-# docker image inspect PROJECT-web:lesson
-# docker compose --project-name PROJECT --file FILE --project-directory SCRATCH --env-file ENV_FILE down
-# Never blindly remove orphans or reader volumes. Retain changed resources
-# for inspection. Build cache may remain; do not prune unrelated resources.
 # References (current plugin syntax; checked against Compose 5.7.0):
 # https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
 # https://docs.docker.com/reference/compose-file/interpolation/

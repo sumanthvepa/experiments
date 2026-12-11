@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 source [file join [file dirname [info script]] tutorial-test.tcl]
 set basics [file dirname $env(TUTORIAL_TEST_TUTORIAL)]
@@ -60,7 +61,7 @@ switch -- [scenario] {
     cleanup_on_host docker image rm postgres-test
     set image_before [host_command docker image inspect postgres-test]
     start_terminal image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in image-conflict {Image name postgres-test already exists.}
+    wait_for -in image-conflict {Image names already in use: postgres-test.}
     finish_terminal image-conflict 1
     if {[host_command docker image inspect postgres-test] ne $image_before} { fail {Conflicting image changed.} }
     host_command docker image rm postgres-test
@@ -72,7 +73,7 @@ switch -- [scenario] {
     cleanup_on_host docker container rm --force $id
     set container_before [host_command docker container inspect $id]
     start_tutorial
-    wait_for {Container name postgres-test-test already exists.}
+    wait_for {Container names already in use: postgres-test-test.}
     finish_tutorial 1
     if {[host_command docker container inspect $id] ne $container_before} { fail {Conflicting container changed.} }
     host_command docker container rm $id
@@ -83,17 +84,16 @@ switch -- [scenario] {
   }
   interrupt {
     start_tutorial
-    answer_pause -time 1200 {Press ENTER to inspect the image startup contract...}
+    answer_pause -time 1200 {Press ENTER to continue...}
     wait_for {Verified automated PostgreSQL TCP query: postgres|postgres|42}
-    wait_for {Press ENTER to stop PostgreSQL and remove lesson resources...}
+    wait_for {Press ENTER to continue...}
     press_ctrl_c
     finish_tutorial 130
   }
   normal {
     start_tutorial
-    wait_for "Verified native base architecture: $native_arch"
-    answer_pause -time 1200 {Press ENTER to inspect the image startup contract...}
-    wait_for_regexp {postgres \(PostgreSQL\) 16\.[0-9]+}
+    answer_pause -time 1200 {Press ENTER to continue...}
+    wait_for_regexp {postgres \(PostgreSQL\) 19\.[0-9]+}
     wait_for {Informational --version succeeded without database initialization.}
     wait_for {PostgreSQL TCP readiness verified.}
     wait_for {Verified automated PostgreSQL TCP query: postgres|postgres|42}
@@ -102,12 +102,12 @@ switch -- [scenario] {
     host_command docker container exec postgres-test-test /bin/bash -c {
       set -euo pipefail
       test "$(cat /proc/1/comm)" = postgres
-      test "$(stat -c %U /var/lib/pgsql/16/data)" = postgres
-      test "$(stat -c %a /var/lib/pgsql/16/data)" = 700
-      test "$(cat /var/lib/pgsql/16/data/PG_VERSION)" = 16
-      test -f /var/lib/pgsql/16/data/.docker-postgres-initialized
+      test "$(stat -c %U /var/lib/pgsql/19/data)" = postgres
+      test "$(stat -c %a /var/lib/pgsql/19/data)" = 700
+      test "$(cat /var/lib/pgsql/19/data/PG_VERSION)" = 19
+      test -f /var/lib/pgsql/19/data/.docker-postgres-initialized
       test -f /usr/share/zoneinfo/Asia/Kolkata
-      rpm -q postgresql16-server tzdata
+      rpm -q postgresql19-server tzdata
       gosu --version
       test "$(ps -o user= -p 1 | tr -d ' ')" = postgres
     }
@@ -122,8 +122,8 @@ switch -- [scenario] {
       {{{json .Config.Entrypoint}} {{json .Config.Cmd}} {{.Architecture}}} postgres-test]
     set expected [format {%s %s %s} {["docker-entrypoint.sh"]} {["postgres"]} $native_arch]
     if {$config ne $expected} { fail "Unexpected image startup contract: $config" }
-    answer_pause {Press ENTER to stop PostgreSQL and remove lesson resources...}
-    wait_for {Lesson complete; owned containers, images and temporary context removed on exit.}
+    answer_pause {Press ENTER to continue...}
+    wait_for {Lesson complete; owned containers, images and temporary context removed.}
     finish_tutorial 0
   }
 }

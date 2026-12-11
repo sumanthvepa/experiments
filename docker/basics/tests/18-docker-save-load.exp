@@ -21,6 +21,7 @@
 # -------------------------------------------------------------------
 
 # scenarios: normal interrupt conflict
+# keeps-image: almalinux:10-minimal
 # time-limit: 2400
 source [file join [file dirname [info script]] tutorial-test.tcl]
 set basics [file dirname $env(TUTORIAL_TEST_TUTORIAL)]
@@ -49,7 +50,7 @@ if {[host_command_succeeds docker image inspect almalinux:10-minimal]} {
 }
 proc load_image {identity} {
   global tag
-  answer_pause {Press ENTER to remove the saved tag and load the archive...}
+  answer_pause {Press ENTER to continue...}
   wait_for "Verified saved tag absent: $tag"
   wait_for "After load: $identity"
   set restored [host_command docker image inspect --format {{{.Id}} {{.Os}}/{{.Architecture}} {{json .RepoTags}}} $tag]
@@ -58,9 +59,8 @@ proc load_image {identity} {
 switch -- [scenario] {
   normal {
     start_tutorial
-    wait_for "Verified native base architecture: $native_arch"
     # The image is available only after the initial pause is printed.
-    wait_for -time 1200 {Press ENTER to save the native image...}
+    wait_for -time 1200 {Press ENTER to continue...}
     set identity [host_command docker image inspect --format {{{.Id}} {{.Os}}/{{.Architecture}} {{json .RepoTags}}} $tag]
     type_line ""
     set archive [lindex [wait_for_regexp {Verified nonempty tar archive: ([^\r\n]+)}] 1]
@@ -84,15 +84,15 @@ with tarfile.open(path) as archive:
         assert archive.getmember(layer).size > 0
     } $archive $tag $identity $native_arch
     load_image $identity
-    answer_pause {Press ENTER to run PostgreSQL from the restored image...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Verified restored PostgreSQL TCP query: postgres|postgres|42}
     host_command docker container exec $name /bin/bash -c {
       set -euo pipefail
       test "$(cat /proc/1/comm)" = postgres
-      test "$(cat /var/lib/pgsql/16/data/PG_VERSION)" = 16
-      test -f /var/lib/pgsql/16/data/.docker-postgres-initialized
+      test "$(cat /var/lib/pgsql/19/data/PG_VERSION)" = 19
+      test -f /var/lib/pgsql/19/data/.docker-postgres-initialized
     }
-    answer_pause {Press ENTER to compare a stopped container filesystem...}
+    answer_pause {Press ENTER to continue...}
     set filesystem_tar [lindex [wait_for_regexp {Verified stopped filesystem archive: ([^\r\n]+)}] 1]
     host_command python3 -c {
 import os, stat, sys, tarfile
@@ -102,12 +102,12 @@ assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 with tarfile.open(path) as archive:
     assert archive.extractfile('tutorial-filesystem-marker').read() == b'filesystem marker: 42\n'
     assert 'manifest.json' not in archive.getnames()
-    assert 'var/lib/pgsql/16/data/PG_VERSION' not in archive.getnames()
+    assert 'var/lib/pgsql/19/data/PG_VERSION' not in archive.getnames()
     } $filesystem_tar
     if {[host_command docker container inspect --format {{{.State.Status}} {{.State.ExitCode}}} $export_name] ne "exited 0"} {
       fail {Filesystem source was not stopped cleanly.}
     }
-    answer_pause {Press ENTER to import the filesystem under a separate tag...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Verified imported filesystem marker bytes; startup defaults were not transferred.}
     host_command python3 -c {
 import json, subprocess, sys, tarfile, io
@@ -122,23 +122,23 @@ assert c['Config']['Entrypoint'] == ['/bin/bash'] and not c['Mounts']
 with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(['docker','container','cp',name+':/tutorial-filesystem-marker','-']))) as archive:
     assert archive.extractfile(archive.getmembers()[0]).read() == b'filesystem marker: 42\n'
     } $tag $imported $import_name
-    answer_pause {Press ENTER to remove the restored image and archive...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Lesson complete; restored container, image tag and temporary archive removed.}
     finish_tutorial 0
     if {[file exists [file dirname $archive]]} { fail {Archive directory remains.} }
   }
   interrupt {
     start_tutorial
-    wait_for -time 1200 {Press ENTER to save the native image...}
+    wait_for -time 1200 {Press ENTER to continue...}
     set identity [host_command docker image inspect --format {{{.Id}} {{.Os}}/{{.Architecture}} {{json .RepoTags}}} $tag]
     type_line ""
     set archive [lindex [wait_for_regexp {Verified nonempty tar archive: ([^\r\n]+)}] 1]
     load_image $identity
-    answer_pause {Press ENTER to run PostgreSQL from the restored image...}
-    answer_pause {Press ENTER to compare a stopped container filesystem...}
-    answer_pause {Press ENTER to import the filesystem under a separate tag...}
+    answer_pause {Press ENTER to continue...}
+    answer_pause {Press ENTER to continue...}
+    answer_pause {Press ENTER to continue...}
     wait_for {Verified imported filesystem marker bytes; startup defaults were not transferred.}
-    wait_for {Press ENTER to remove the restored image and archive...}
+    wait_for {Press ENTER to continue...}
     press_ctrl_c
     finish_tutorial 130
     if {[file exists [file dirname $archive]]} { fail {Interrupted archive directory remains.} }
@@ -167,7 +167,7 @@ with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(['docker','containe
     cleanup_on_host docker image rm $tag
     set image_before [host_command docker image inspect $tag]
     start_terminal image-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in image-conflict "Image name $tag already exists."
+    wait_for -in image-conflict "Image names already in use: $tag."
     finish_terminal image-conflict 1
     if {[host_command docker image inspect $tag] ne $image_before} { fail {Conflicting image changed.} }
     host_command docker image rm $tag
@@ -177,7 +177,7 @@ with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(['docker','containe
     cleanup_on_host docker container rm --force $id
     set container_before [host_command docker container inspect $id]
     start_tutorial
-    wait_for "Container name $name already exists."
+    wait_for "Container names already in use: $name."
     finish_tutorial 1
     if {[host_command docker container inspect $id] ne $container_before} { fail {Conflicting container changed.} }
     host_command docker container rm $id
@@ -188,7 +188,7 @@ with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(['docker','containe
       cleanup_on_host docker container rm --force $id
       set before [host_command docker container inspect $id]
       start_terminal conflict-$candidate bash -- $env(TUTORIAL_TEST_TUTORIAL)
-      wait_for -in conflict-$candidate "Container name $candidate already exists."
+      wait_for -in conflict-$candidate "Container names already in use: $candidate."
       finish_terminal conflict-$candidate 1
       if {[host_command docker container inspect $id] ne $before} { fail "Conflict $candidate changed." }
       host_command docker container rm $id
@@ -207,7 +207,7 @@ with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(['docker','containe
     } bash $imported
     set before [host_command docker image inspect $imported]
     start_terminal import-conflict bash -- $env(TUTORIAL_TEST_TUTORIAL)
-    wait_for -in import-conflict "Image name $imported already exists."
+    wait_for -in import-conflict "Image names already in use: $imported."
     finish_terminal import-conflict 1
     if {[host_command docker image inspect $imported] ne $before} { fail {Import tag conflict changed.} }
     host_command docker image rm $imported

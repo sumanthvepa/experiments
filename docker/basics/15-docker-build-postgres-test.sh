@@ -26,6 +26,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 # Imports die, cleanup_add/cleanup_cancel and owned PostgreSQL build helpers.
 source ./docker-build-postgres-test-utilities.sh
+die_if_not_docker_available
 
 echo '15-docker-build-postgres-test: automate PostgreSQL initialization and startup'
 # Host: bash /path/to/15-docker-build-postgres-test.sh
@@ -36,13 +37,13 @@ echo '15-docker-build-postgres-test: automate PostgreSQL initialization and star
 # The TCP client runs inside the container. Lesson 16 explores host access.
 # No host files are mounted. Other distributions, CPUs, rootless/userns
 # remapping and SELinux-enabled daemons are untested; native arm64 tested.
-# Lessons 08/09 cover COPY, build context, ENTRYPOINT and CMD. In lesson 14
+# Lessons 08/09 cover COPY, build context, ENTRYPOINT and CMD. In lesson 15
 # the reader invoked setup-postgres.sh manually. Here ENTRYPOINT does that
 # work automatically; CMD ["postgres"] supplies the default server command.
 
 # 1. Build a reusable image
-# Read postgres-test/Dockerfile and its scripts: PGDG's EL10 PG16 packages
-# use /usr/pgsql-16. gosu runs database steps as Linux user postgres while
+# Read postgres-test/Dockerfile and its scripts: PGDG's EL10 PG19 packages
+# use /usr/pgsql-19. gosu runs database steps as Linux user postgres while
 # POSTGRES_USER names a database role. initdb creates the cluster only once,
 # then a socket-only temporary server creates POSTGRES_DB and runs trusted
 # initialization files before stopping. A completion marker prevents a
@@ -51,7 +52,7 @@ echo '15-docker-build-postgres-test: automate PostgreSQL initialization and star
 # verifies the gosu checksum and registers cleanup before pull/build.
 echo 'Building postgres-test from its automated Dockerfile...'
 download_and_build_postgres_test_image
-read -r -p 'Press ENTER to inspect the image startup contract...'
+read -r -p 'Press ENTER to continue...'
 
 # 2. Informational flags bypass initialization
 # Docker appends a replacement CMD to ENTRYPOINT. --version requests a
@@ -94,20 +95,16 @@ echo "Verified automated PostgreSQL TCP query: $RESULT"
 # .sh, .sql, .sql.gz, .sql.xz, .sql.zst files. --describe-config also skips
 # initialization. A completed PGDATA restarts without rerunning init files;
 # this lesson uses disposable container storage, not a persistent volume.
-read -r -p 'Press ENTER to stop PostgreSQL and remove lesson resources...'
+read -r -p 'Press ENTER to continue...'
 
-# 4. Visible normal cleanup; EXIT also covers errors and Ctrl-C
+# 4. Clean up
 # exec makes postgres PID1, so Docker's STOPSIGNAL SIGINT reaches it.
 # wait prints the real shutdown status; require zero before removing it.
 docker container stop "$CONTAINER_ID"
 STATUS=$(docker container wait "$CONTAINER_ID")
 [[ $STATUS == 0 ]] || die "PostgreSQL shutdown failed: $STATUS."
-docker container rm "$CONTAINER_ID"
-cleanup_cancel postgres-test-container
-POSTGRES_TEST_CONTAINER_ID=
-clean_up_existing_image
-echo 'Lesson complete; owned containers, images and temporary context removed on exit.'
-# EXIT removes the temporary context and a base pulled by this run, while
-# preserving an existing base. Build cache may remain. SIGKILL cannot run
-# traps; inspect postgres-test-test and postgres-test before removing only
-# identified leftovers by ID/tag. Never prune unrelated resources.
+
+# Remove the container, the image and the temporary build context. The
+# base image, almalinux:10-minimal, and the build cache stay.
+cleanup_now
+echo 'Lesson complete; owned containers, images and temporary context removed.'
